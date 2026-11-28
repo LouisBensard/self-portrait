@@ -22,7 +22,7 @@ uv run selfportrait site serve    # http://127.0.0.1:8000
 uv run pytest
 ```
 
-Live site: https://louisbensard.github.io/self-portrait/ (deployed from `main` by `.github/workflows/pages.yml`).
+Live site: https://louisbensard.com/self-portrait/ (deployed from `main` by `.github/workflows/pages.yml`).
 
 ## Commands
 
