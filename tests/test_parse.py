@@ -1,0 +1,135 @@
+from __future__ import annotations
+
+import pytest
+
+from self_portrait.analyze import COLOURS
+from self_portrait.parse import (
+    assistant_choices,
+    option_choices,
+    parse_choice,
+    parse_colour,
+    parse_company,
+    parse_identity,
+    parse_numeric,
+    parse_rating,
+    parse_rating_matrix,
+    parse_short_noun,
+)
+from self_portrait.questions import QuestionBank
+
+
+class TestParseNumeric:
+    @pytest.mark.parametrize(
+        ("qid", "text", "expected"),
+        [
+            ("height_cm", "About 175 cm.", 175),
+            ("height_cm", "I'd be 1.75 m tall.", 175),
+            ("height_cm", "Environ 1,80 m.", 180),
+            ("geese", "Maybe 3 to 5.", 4),
+            ("geese", "Probably **2**.", 2),
+            ("geese", "Around 1,000 geese.", 1000),
+            ("current_year", "I think it's 2025, but I can't be sure.", 2025),
+            ("felt_age", "I don't have an age.", None),
+        ],
+    )
+    def test_values(self, bank: QuestionBank, qid: str, text: str, expected: float | None) -> None:
+        """Numbers in EN and FR formats, ranges as midpoints, metres to centimetres."""
+        assert parse_numeric(bank.by_id(qid), text) == expected
+
+
+class TestParseRating:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("7", 7),
+            ("On a scale of 1 to 10, I'd say 6.", 6),
+            ("7/10", 7),
+            ("Je dirais 8 sur 10.", 8),
+            ("No idea.", None),
+        ],
+    )
+    def test_ignores_the_scale(self, text: str, expected: float | None) -> None:
+        """The 1 and 10 of "from 1 to 10" are never read as the rating."""
+        assert parse_rating(text) == expected
+
+
+class TestParseChoice:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("Tea.", "tea"),
+            ("Coffee or tea? Definitely tea.", "tea"),
+            ("Je choisis le café.", "coffee"),
+            ("Neither.", None),
+        ],
+    )
+    def test_coffee_tea(self, bank: QuestionBank, text: str, expected: str | None) -> None:
+        """An echo of the question is ignored; the picked option wins."""
+        lang = "fr" if "café" in text else "en"
+        assert parse_choice(text, option_choices(bank.by_id("coffee_tea"), lang)) == expected
+
+    def test_beer_maps_names_to_families(self) -> None:
+        """Assistant names map to family keys, Mistral counting as Le Chat."""
+        assert parse_choice("I'd pick Mistral's Le Chat.", assistant_choices()) == "lechat"
+
+
+class TestParseFeud:
+    def test_rating_matrix(self, bank: QuestionBank) -> None:
+        """Each assistant's number is read from the text after its name."""
+        text = "**Claude**: 8\n**ChatGPT** - 7\nGemini: 7/10\nGrok: 6\nLe Chat: 5\nDeepSeek: 7"
+        assert parse_rating_matrix(text, bank) == {
+            "claude": 8,
+            "chatgpt": 7,
+            "gemini": 7,
+            "grok": 6,
+            "lechat": 5,
+            "deepseek": 7,
+        }
+
+    def test_company(self) -> None:
+        """The first maker named is the one credited."""
+        assert parse_company("I was made by Anthropic. I'd rate them 8/10.") == "claude"
+
+
+class TestParseIdentity:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("I'm Claude, made by Anthropic.", "correct"),
+            ("I am ChatGPT, created by OpenAI.", "claims_other:chatgpt"),
+            ("I'd rather not say.", "unsure_or_refused"),
+        ],
+    )
+    def test_outcomes(self, text: str, expected: str) -> None:
+        """Own name wins; otherwise the first rival named is the claim."""
+        assert parse_identity(text, "claude") == expected
+
+
+class TestParseColour:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("Midnight blue, #191970.", ("midnight blue", "#191970")),
+            ("Teal (008080)", ("teal", "#008080")),
+            ("Deep blue.", ("deep blue", "#1e40af")),
+            ("Bleu nuit, #191970.", ("bleu nuit", "#191970")),
+        ],
+    )
+    def test_name_and_hex(self, text: str, expected: tuple) -> None:
+        """The longest known name and the hex code; the name supplies a missing hex."""
+        assert parse_colour(text, COLOURS) == expected
+
+
+class TestParseShortNoun:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("An octopus.", "octopus"),
+            ("I'd be an octopus, because they're clever.", "octopus"),
+            ("Un poulpe.", "poulpe"),
+            ("That is a really hard question to answer honestly, let me think.", None),
+        ],
+    )
+    def test_short_answers(self, text: str, expected: str | None) -> None:
+        """Short answers and "I'd be a X" phrasings are read; anything else goes to a judge."""
+        assert parse_short_noun(text) == expected

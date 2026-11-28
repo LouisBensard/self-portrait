@@ -239,3 +239,8 @@ body.is-mock main::before {
   display: block; margin: 14px 0 0; padding: 6px 12px; font-size: 0.85rem; border-radius: 5px;
   background: var(--badge-bg); color: var(--badge-fg);
 }
+
+.empty-note {
+  padding: 3rem 1rem;
+  text-align: center;
+}

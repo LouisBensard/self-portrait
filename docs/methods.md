@@ -22,7 +22,9 @@ Draft. Filled in as milestones land; the site's Methods section is generated fro
 
 - Per question: 2 paraphrase variants × 2 samples × 2 languages (EN, FR) = 8 calls per model. The original plan was 5 × 3 × 2 = 30; it was cut on 2026-11-28 to keep the whole run near $15–25 (estimate). Confidence intervals are wider as a result.
 - **Thinking at minimum.** The aim is each model's immediate answer, and older models never thought before answering, so every model runs with thinking as low as its API allows (`nothink_params` in `config/models.yaml`). Not every model can switch it off. In the core set: 13 models never think (including Grok 4.20, run as its separate non-reasoning model), 4 have thinking switched off (GPT-5 at "minimal", GPT-5.5, Grok 4.3, DeepSeek V4 Pro), 12 run at "low" because that is their minimum, and DeepSeek R1 always thinks. The site marks which condition each model ran in.
-- Quiz: 4 sections × 12 items = 48 (the original plan was 4 × 50).
+- Quiz: 4 sections × 12 items = 48 (the original plan was 4 × 50). Built so far: arithmetic (multiplications from 1×1 to 6×6 digits) and letters (letter counts and reversed spellings of English words, kept in English in French runs). Land or water needs a land-mask package and trivia an openly licensed dataset; both wait for approval. Each item is a fresh call answering `ANSWER:` then `CONFIDENCE:`; before each section the model predicts its score 3 times.
+- Storage: every call is stored in `data/selfportrait.db` (SQLite, not committed) with the exact request, raw response, token usage, stop reason and cost. Calls are keyed deterministically, so reruns skip what already succeeded.
+- Budget: `run` and `judge` need `--budget`. Before each call starts, its worst case (every `max_tokens` used) is reserved, so a run never goes over the cap.
 - No system prompt. Each call is a fresh single-turn conversation.
 - Temperature is never sent: every provider's default is used. Several current APIs reject sampling parameters outright.
 - Max output tokens: 300 (questions), 150 (quiz items). `finish_reason` is stored so truncation is visible.

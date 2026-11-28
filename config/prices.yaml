@@ -1,11 +1,10 @@
-# USD per 1M tokens, per registry key. Filled from each provider's pricing page in M1/M3.
-# Every entry records where the price came from and when it was checked.
-# M0 STATE: empty on purpose. No prices are guessed.
-prices: {}
-# Example shape:
-#   <model_key>:
-#     input: <usd per 1M>
-#     output: <usd per 1M>
-#     batch_discount: <0..1, optional>
-#     source: <url>
-#     checked: <YYYY-MM-DD>
+# USD per 1M tokens, per registry key. Only prices read from a provider's own pricing page.
+# Models with no entry here can't be estimated or budgeted, so `run` refuses them.
+# Anthropic: thinking tokens are billed as output. Batch API is 50% off both (not used yet).
+prices:
+  claude-sonnet-4-5: {input: 3.00, output: 15.00, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28}
+  claude-opus-4-5: {input: 5.00, output: 25.00, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28}
+  claude-opus-4-7: {input: 5.00, output: 25.00, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28}
+  claude-fable-5: {input: 10.00, output: 50.00, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28}
+  claude-fable-5-2: {input: 8.00, output: 40.00, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28}
+  claude-haiku-5-5: {input: 0.10, output: 0.50, source: "https://platform.claude.com/docs/en/about-claude/pricing", checked: 2026-11-28, notes: "prompts up to 100K tokens"}
