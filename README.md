@@ -1,15 +1,15 @@
 # Self-Portrait
 
-How AI models see themselves, across every version.
+How AI models see themselves, across their main releases.
 
-Self-Portrait asks every available release of six model families (Claude, ChatGPT, Gemini, Grok, Le Chat and DeepSeek) the same questions about themselves. It scores the answers and charts how each family's self-image changes over time:
+Self-Portrait asks the main releases of six model families (Claude, ChatGPT, Gemini, Grok, Le Chat and DeepSeek) the same questions about themselves. It scores the answers and charts how each family's self-image changes over time:
 
 - what each model claims about itself (inner life, emotions, moral status, confidence)
 - how well it knows itself (predicted vs actual quiz score, calibration, humour)
 - deliberately silly self-descriptions (height, favourite colour, how many angry geese it could fight off)
 - what it thinks of its rivals and its maker
 
-> **Status: M1.** The site still runs on **mock data** (seeded random values, clearly badged). The model registry is verified: 171 releases with sourced release dates, API IDs and retirement status (checked 2026-11-28). Provider adapters and `discover` work. No paid API call has been made.
+> **Status: M1.** The site still runs on **mock data** (seeded random values, clearly badged). The model registry is verified: 171 releases with sourced release dates, API IDs and retirement status (checked 2026-11-28), of which a core set of 30 is run (see `config/run.yaml` and `docs/methods.md`). Provider adapters and `discover` work. No paid API call has been made.
 
 ## Quick start
 

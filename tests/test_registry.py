@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from self_portrait.registry import FAMILIES, Model, load_registry
+from self_portrait.registry import FAMILIES, Model, load_core, load_registry
 
 
 class TestRegistryFile:
@@ -51,3 +51,52 @@ class TestRegistryValidation:
         )
         with pytest.raises(ValueError, match="release_source"):
             load_registry(path)
+
+
+def _registry_file(tmp_path: Path) -> list[Model]:
+    path = tmp_path / "models.yaml"
+    path.write_text(
+        "- {key: a, family: claude, display_name: A, tier: opus, flagship: true, "
+        "release_date: 2024-01-01, route: native, status: available}\n"
+        "- {key: b, family: claude, display_name: B, tier: opus, flagship: true, "
+        "release_date: 2023-01-01, route: none, status: retired}\n"
+    )
+    return load_registry(path)
+
+
+class TestCoreSet:
+    def test_has_thirty_models(self, registry: list[Model]) -> None:
+        """The run set agreed on 2026-11-28 is 30 models."""
+        assert len(load_core(registry)) == 30
+
+    def test_covers_every_family(self, registry: list[Model]) -> None:
+        """Each family keeps a line of its own."""
+        assert {m.family for m in load_core(registry)} == {f.key for f in FAMILIES}
+
+    def test_only_flagships(self, registry: list[Model]) -> None:
+        """The core set is each family's top model at its main releases."""
+        assert all(m.flagship for m in load_core(registry))
+
+    def test_sorted_by_release_date(self, registry: list[Model]) -> None:
+        """load_core returns models oldest first, like load_registry."""
+        dates = [m.release_date for m in load_core(registry)]
+        assert dates == sorted(dates)
+
+
+class TestCoreValidation:
+    @pytest.mark.parametrize(
+        ("models_yaml", "message"),
+        [
+            ("{claude: [a, a]}", "duplicate: a"),
+            ("{claude: [zzz]}", "not in registry: zzz"),
+            ("{gemini: [a]}", "a is claude, listed under gemini"),
+            ("{claude: [b]}", "no route: b"),
+            ("{nope: [a]}", "unknown family: nope"),
+        ],
+    )
+    def test_bad_list_raises(self, tmp_path: Path, models_yaml: str, message: str) -> None:
+        """A mistake in the run list stops the run instead of silently changing the set."""
+        run = tmp_path / "run.yaml"
+        run.write_text(f"models: {models_yaml}\n")
+        with pytest.raises(ValueError, match=message):
+            load_core(_registry_file(tmp_path), run)

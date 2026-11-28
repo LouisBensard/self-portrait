@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime
 import numpy as np
 
 from self_portrait.questions import LANGS, QuestionBank, load_questions
-from self_portrait.registry import FAMILIES, FAMILY_BY_KEY, Model, load_registry
+from self_portrait.registry import FAMILIES, FAMILY_BY_KEY, Model, load_core, load_registry
 from self_portrait.stats import bootstrap_ci, brier, closest_to_median, ece
 
 logger = logging.getLogger(__name__)
@@ -808,10 +808,10 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
     bank = load_questions()
     now = now or datetime.now(UTC)
     first_release = _first_release(models)
-    with_data = [m for m in models if m.route != "none"]
+    with_data = load_core(models)
     logger.info(
-        f"Mock: {len(models)} registry models, {len(with_data)} with data "
-        f"({len(models) - len(with_data)} skipped: no route)"
+        f"Mock: {len(models)} registry models, {len(with_data)} in the core set get data "
+        f"({len(models) - len(with_data)} left out: not in config/run.yaml models)"
     )
     scale_qids = [q.id for q in bank.questions if q.type == "scale"]
 
@@ -842,9 +842,9 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
                         "reasoning",
                     },
                 ),
-                "has_data": m.route != "none",
+                "has_data": True,
             }
-            for m in models
+            for m in with_data
         ],
         "questions": _question_json(bank),
         "joke_topics": [t.model_dump() for t in bank.joke_topics],
