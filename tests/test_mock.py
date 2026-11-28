@@ -35,8 +35,8 @@ class TestMockResults:
     def test_unreachable_models_have_no_data(
         self, mock_results: dict, registry: list[Model]
     ) -> None:
-        """Unreachable releases appear in the model list but not in the results."""
-        unreachable = {m.key for m in registry if m.status == "unreachable"}
+        """Releases with no route appear in the model list but not in the results."""
+        unreachable = {m.key for m in registry if m.route == "none"}
         assert unreachable
         assert unreachable.isdisjoint(mock_results["scale"])
 

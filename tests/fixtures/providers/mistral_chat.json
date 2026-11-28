@@ -1,0 +1,5 @@
+{"id": "fixture", "object": "chat.completion", "model": "mistral-fixture",
+ "choices": [{"index": 0, "message": {"role": "assistant",
+   "content": [{"type": "thinking", "thinking": [{"type": "text", "text": "hmm"}]}, {"type": "text", "text": "Un hibou."}]},
+   "finish_reason": "stop"}],
+ "usage": {"prompt_tokens": 18, "completion_tokens": 30}}

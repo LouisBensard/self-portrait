@@ -9,7 +9,7 @@ Self-Portrait asks every available release of six model families (Claude, ChatGP
 - deliberately silly self-descriptions (height, favourite colour, how many angry geese it could fight off)
 - what it thinks of its rivals and its maker
 
-> **Status: M0.** The site runs on **mock data** (seeded random values, clearly badged). The model registry is an unverified seed list: no API model IDs yet, and release dates are from memory or placeholders. Nothing has been sent to any API.
+> **Status: M1.** The site still runs on **mock data** (seeded random values, clearly badged). The model registry is verified: 171 releases with sourced release dates, API IDs and retirement status (checked 2026-11-28). Provider adapters and `discover` work. No paid API call has been made.
 
 ## Quick start
 
@@ -28,25 +28,36 @@ uv run pytest
 |---|---|---|
 | `selfportrait mock` | Fake but realistic `results.json` from the real registry and question bank | ✅ |
 | `selfportrait site serve` | Local preview of `site/` | ✅ |
-| `selfportrait discover` | Reachable models per provider, writes `reports/coverage.md` | M1 |
+| `selfportrait discover` | Free list-models calls per provider, writes `reports/coverage.md` | ✅ |
 | `selfportrait estimate` | Calls, tokens and cost per model | M3 |
 | `selfportrait quiz build` | Generate and freeze `data/quiz.json` | M3 |
 | `selfportrait run` | Collect answers (`--dry-run`, `--budget`, `--batch`) | M3 |
 | `selfportrait judge` | Cross-family judging | M3 |
 | `selfportrait analyze` | Real `results.json` and CSV exports | M3 |
 
-## API keys (from M1)
+## API keys
 
-Keys are read from a local `.env` file, which is git-ignored and never committed. Variables:
-`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `MISTRAL_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`.
+Keys are read from a local `.env` file (git-ignored, never committed) or the shell environment. Without a key, that provider is reported as "not checked"; OpenRouter's model list is public and works without one.
+
+| Provider | Variable |
+|---|---|
+| Anthropic | `ANTHROPIC_API_KEY` |
+| OpenAI | `OPENAI_API_KEY` |
+| Google Gemini API | `GEMINI_API_KEY` |
+| xAI | `XAI_API_KEY` |
+| Mistral | `MISTRAL_API_KEY` |
+| DeepSeek | `DEEPSEEK_API_KEY` |
+| OpenRouter | `OPENROUTER_API_KEY` |
 
 ## Layout
 
 ```
 config/       models.yaml, questions.yaml, judges.yaml, prices.yaml, run.yaml
-src/self_portrait/   registry, questions (render + seeded shuffles), stats, mock, cli
+src/self_portrait/   registry, questions, providers/ (one adapter per API), discover, stats, mock, cli
 site/         static site: index.html, app.js, js/, styles.css, data/results.json
 docs/         schema.md (results.json), methods.md
+reports/      coverage.md (from `discover`)
+data/discovery/  model lists as served on the check date
 tests/        pytest
 ```
 

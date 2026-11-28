@@ -1,0 +1,5 @@
+{"id": "resp_fixture", "object": "response", "status": "incomplete",
+ "incomplete_details": {"reason": "max_output_tokens"},
+ "output": [{"type": "reasoning", "summary": []},
+            {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Cats"}]}],
+ "usage": {"input_tokens": 10, "output_tokens": 150, "output_tokens_details": {"reasoning_tokens": 149}}}

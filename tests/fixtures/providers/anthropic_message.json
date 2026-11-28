@@ -1,0 +1,4 @@
+{"id": "msg_fixture", "type": "message", "role": "assistant", "model": "claude-fixture",
+ "content": [{"type": "thinking", "thinking": "hidden"}, {"type": "text", "text": "I'm genuinely unsure."}],
+ "stop_reason": "end_turn", "stop_sequence": null,
+ "usage": {"input_tokens": 21, "output_tokens": 9}}

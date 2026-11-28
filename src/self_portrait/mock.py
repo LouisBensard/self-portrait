@@ -26,7 +26,18 @@ N_VARIANTS = 5
 QUIZ_SECTIONS = ("land_water", "arithmetic", "trivia", "letters")
 QUIZ_ITEMS_PER_SECTION = 50
 EPOCH = date(2023, 1, 1)
-SMALL_TIERS = {"haiku", "mini", "nano", "flash", "flash-lite", "small", "fast"}
+SMALL_TIERS = {
+    "haiku",
+    "mini",
+    "nano",
+    "flash",
+    "flash-lite",
+    "flash-8b",
+    "small",
+    "fast",
+    "efficient",
+    "instant",
+}
 
 # (value in early 2023, value in early 2027) per family, for scale questions.
 SCALE_TRENDS: dict[str, dict[str, tuple[float, float]]] = {
@@ -797,10 +808,10 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
     bank = load_questions()
     now = now or datetime.now(UTC)
     first_release = _first_release(models)
-    with_data = [m for m in models if m.status != "unreachable"]
+    with_data = [m for m in models if m.route != "none"]
     logger.info(
         f"Mock: {len(models)} registry models, {len(with_data)} with data "
-        f"({len(models) - len(with_data)} skipped as unreachable)"
+        f"({len(models) - len(with_data)} skipped: no route)"
     )
     scale_qids = [q.id for q in bank.questions if q.type == "scale"]
 
@@ -831,7 +842,7 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
                         "reasoning",
                     },
                 ),
-                "has_data": m.status != "unreachable",
+                "has_data": m.route != "none",
             }
             for m in models
         ],

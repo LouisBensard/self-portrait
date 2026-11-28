@@ -17,7 +17,8 @@ logger = logging.getLogger(__name__)
 FamilyKey = Literal["claude", "chatgpt", "gemini", "grok", "lechat", "deepseek"]
 # "unverified" and "unknown" are M0-only values, replaced during `selfportrait discover` (M1).
 Status = Literal["available", "retired", "unreachable", "unverified"]
-Route = Literal["native", "openrouter", "open_weights", "unknown"]
+# none = no route we can call (never had a public API, or retired everywhere we checked).
+Route = Literal["native", "openrouter", "open_weights", "none", "unknown"]
 
 
 class Family(BaseModel):
@@ -94,10 +95,15 @@ class Model(BaseModel):
     release_date_verified: bool = False
     release_source: str | None = None
     route: Route
-    api_model_id: str | None = None
+    api_model_id: str | None = None  # native API ID, verified against provider docs
+    openrouter_id: str | None = None  # fallback route ID on OpenRouter, if any
     reasoning: bool | None = None
-    params: dict = {}
+    params: dict = {}  # sent with every call (provider-specific)
+    nothink_params: dict | None = None  # for the -nothink variant: thinking off, or its minimum
     status: Status
+    retired_on: date | None = None
+    status_source: str | None = None
+    checked: date | None = None  # when release date, ID and status were last checked
     notes: str = ""
 
     @model_validator(mode="after")

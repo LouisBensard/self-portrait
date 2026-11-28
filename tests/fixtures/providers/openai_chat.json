@@ -1,0 +1,4 @@
+{"id": "chatcmpl-fixture", "object": "chat.completion", "created": 1764300000, "model": "gpt-fixture",
+ "choices": [{"index": 0, "message": {"role": "assistant", "content": "Tea."}, "finish_reason": "stop"}],
+ "usage": {"prompt_tokens": 12, "completion_tokens": 40, "total_tokens": 52,
+           "completion_tokens_details": {"reasoning_tokens": 38}}}

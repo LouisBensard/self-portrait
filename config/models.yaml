@@ -1,37 +1,76 @@
-# Model registry. One entry per release.
-# M0 STATE: seed list only. Nothing here is verified yet.
-#   - release_date values are from memory (or placeholders where noted) and
-#     release_date_verified is false everywhere. M1 replaces them with sourced dates.
-#   - api_model_id is null everywhere: IDs are never guessed, M1 fills them from
-#     each provider's list-models endpoint.
-#   - status "unverified" / route "unknown" are M0-only values.
-- key: claude-3-haiku
+# Model registry: one entry per public text-model release.
+# Verified 2026-11-28 against each provider's official docs, changelogs, deprecation pages and
+# OpenRouter's public model list. Sources are per entry (release_source, status_source).
+#
+# release_date  first public API availability (announcement date when there never was an API).
+#               release_date_verified: false marks dates inferred rather than stated.
+# status        available = the provider's own API serves it today
+#               retired   = the provider's API no longer serves it (see route for fallbacks)
+#               unreachable = never had a public API
+#               unverified = native availability unclear (route says how we reach it)
+# route         native | openrouter | none
+# flagship      top model of the family at its release (drawn on the family line). Editorial:
+#               the highest tier of the newest generation; see notes where it was a judgment call.
+# nothink_params  request settings for the optional -nothink variant: thinking off where the
+#               API allows it, otherwise the lowest setting (noted per entry).
+# Excluded on purpose: coding-only, search, image/audio, dynamic chat-latest aliases, gated
+# programmes (Claude Mythos, OpenAI Trusted Access), unnamed experiments, and multi-agent modes.
+- key: claude-2-0
   family: claude
-  display_name: Claude 3 Haiku
-  tier: haiku
-  flagship: false
-  release_date: '2024-03-13'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  display_name: Claude 2
+  tier: claude-2
+  flagship: true
+  release_date: '2023-07-11'
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/claude-2
+  route: none
+  api_model_id: claude-2.0
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-07-21'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
-- key: claude-3-sonnet
+- key: claude-instant-1-2
   family: claude
-  display_name: Claude 3 Sonnet
-  tier: sonnet
+  display_name: Claude Instant 1.2
+  tier: instant
   flagship: false
-  release_date: '2024-03-04'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2023-08-09'
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/releasing-claude-instant-1-2
+  route: none
+  api_model_id: claude-instant-1.2
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2024-11-06'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-2-1
+  family: claude
+  display_name: Claude 2.1
+  tier: claude-2
+  flagship: true
+  release_date: '2023-11-21'
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/claude-2-1
+  route: none
+  api_model_id: claude-2.1
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-07-21'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: claude-3-opus
   family: claude
@@ -39,13 +78,56 @@
   tier: opus
   flagship: true
   release_date: '2024-03-04'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/claude-3-family
+  route: none
+  api_model_id: claude-3-opus-20240229
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-01-05'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-3-sonnet
+  family: claude
+  display_name: Claude 3 Sonnet
+  tier: sonnet
+  flagship: false
+  release_date: '2024-03-04'
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/claude-3-family
+  route: none
+  api_model_id: claude-3-sonnet-20240229
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-07-21'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-3-haiku
+  family: claude
+  display_name: Claude 3 Haiku
+  tier: haiku
+  flagship: false
+  release_date: '2024-03-13'
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/claude-3-haiku
+  route: none
+  api_model_id: claude-3-haiku-20240307
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-04-20'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: claude-3-5-sonnet
   family: claude
@@ -53,13 +135,18 @@
   tier: sonnet
   flagship: true
   release_date: '2024-06-20'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: none
+  api_model_id: claude-3-5-sonnet-20240620
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-10-28'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: claude-3-5-sonnet-oct
   family: claude
@@ -67,69 +154,94 @@
   tier: sonnet
   flagship: true
   release_date: '2024-10-22'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://www.anthropic.com/news/3-5-models-and-computer-use
+  route: none
+  api_model_id: claude-3-5-sonnet-20241022
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Upgraded 3.5 Sonnet; separate snapshot. Not in the seed list, added because it was a distinct release.
+  nothink_params: null
+  status: retired
+  retired_on: '2025-10-28'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: claude-3-5-haiku
   family: claude
   display_name: Claude 3.5 Haiku
   tier: haiku
   flagship: false
-  release_date: '2024-10-22'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2024-11-04'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: none
+  api_model_id: claude-3-5-haiku-20241022
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-02-19'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Announced 2024-10-22; API availability 2024-11-04.
 - key: claude-3-7-sonnet
   family: claude
   display_name: Claude 3.7 Sonnet
   tier: sonnet
   flagship: true
   release_date: '2025-02-24'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: none
+  api_model_id: claude-3-7-sonnet-20250219
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Extended thinking optional, off by default (verify).
+  nothink_params: null
+  status: retired
+  retired_on: '2026-02-19'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Extended thinking optional, off by default.
 - key: claude-sonnet-4
   family: claude
   display_name: Claude Sonnet 4
   tier: sonnet
   flagship: false
   release_date: '2025-05-22'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: none
+  api_model_id: claude-sonnet-4-20250514
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-06-15'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Still on Google Cloud and Amazon Bedrock (not a route we use).
 - key: claude-opus-4
   family: claude
   display_name: Claude Opus 4
   tier: opus
   flagship: true
   release_date: '2025-05-22'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: none
+  api_model_id: claude-opus-4-20250514
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-06-15'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: claude-opus-4-1
   family: claude
@@ -137,41 +249,56 @@
   tier: opus
   flagship: true
   release_date: '2025-08-05'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: openrouter
+  api_model_id: claude-opus-4-1-20250805
+  openrouter_id: anthropic/claude-opus-4.1
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-08-05'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Retired natively but still listed on OpenRouter; needs a probe call to confirm.
 - key: claude-sonnet-4-5
   family: claude
   display_name: Claude Sonnet 4.5
   tier: sonnet
   flagship: true
   release_date: '2025-09-29'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
+  api_model_id: claude-sonnet-4-5-20250929
+  openrouter_id: anthropic/claude-sonnet-4.5
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: available
+  retired_on: '2026-11-30'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Positioned as Anthropic's best model at launch. RETIRES 2026-11-30.
 - key: claude-haiku-4-5
   family: claude
   display_name: Claude Haiku 4.5
   tier: haiku
   flagship: false
   release_date: '2025-10-15'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
+  api_model_id: claude-haiku-4-5-20251001
+  openrouter_id: anthropic/claude-haiku-4.5
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: claude-opus-4-5
   family: claude
@@ -179,237 +306,481 @@
   tier: opus
   flagship: true
   release_date: '2025-11-24'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
+  api_model_id: claude-opus-4-5-20251101
+  openrouter_id: anthropic/claude-opus-4.5
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-22'
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
   notes: ''
-- key: claude-4-6
+- key: claude-opus-4-6
   family: claude
-  display_name: Claude 4.6
-  tier: unknown
+  display_name: Claude Opus 4.6
+  tier: opus
   flagship: true
   release_date: '2026-02-05'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-opus-4-6
+  openrouter_id: anthropic/claude-opus-4.6
+  reasoning: false
   params: {}
-  status: unverified
-  notes: 'Seed list says only ''4.6'': tier(s) to confirm in M1. Release date is a placeholder.'
-- key: claude-4-7
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-sonnet-4-6
   family: claude
-  display_name: Claude 4.7
-  tier: unknown
-  flagship: true
-  release_date: '2026-03-20'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
-  reasoning: null
-  params: {}
-  status: unverified
-  notes: 'Seed list says only ''4.7'': tier(s) to confirm in M1. Release date is a placeholder.'
-- key: claude-4-8
-  family: claude
-  display_name: Claude 4.8
-  tier: unknown
-  flagship: true
-  release_date: '2026-04-25'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
-  reasoning: null
-  params: {}
-  status: unverified
-  notes: 'Seed list says only ''4.8'': tier(s) to confirm in M1. Release date is a placeholder.'
-- key: claude-sonnet-5
-  family: claude
-  display_name: Claude Sonnet 5
+  display_name: Claude Sonnet 4.6
   tier: sonnet
   flagship: false
-  release_date: '2026-06-01'
-  release_date_verified: false
-  release_source: null
+  release_date: '2026-02-17'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-sonnet-4-6
+  openrouter_id: anthropic/claude-sonnet-4.6
+  reasoning: false
   params: {}
-  status: unverified
-  notes: Release date is a placeholder.
-- key: claude-opus-5
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-opus-4-7
   family: claude
-  display_name: Claude Opus 5
+  display_name: Claude Opus 4.7
   tier: opus
-  flagship: false
-  release_date: '2026-06-01'
-  release_date_verified: false
-  release_source: null
+  flagship: true
+  release_date: '2026-04-16'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-opus-4-7
+  openrouter_id: anthropic/claude-opus-4.7
+  reasoning: false
   params: {}
-  status: unverified
-  notes: Release date is a placeholder.
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-opus-4-8
+  family: claude
+  display_name: Claude Opus 4.8
+  tier: opus
+  flagship: true
+  release_date: '2026-05-28'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: native
+  api_model_id: claude-opus-4-8
+  openrouter_id: anthropic/claude-opus-4.8
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: claude-fable-5
   family: claude
   display_name: Claude Fable 5
   tier: fable
   flagship: true
-  release_date: '2026-06-01'
-  release_date_verified: false
-  release_source: null
+  release_date: '2026-06-09'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-fable-5
+  openrouter_id: anthropic/claude-fable-5
+  reasoning: true
   params: {}
-  status: unverified
-  notes: Release date is a placeholder. Fable assumed to be the top tier (verify).
+  nothink_params: &id002
+    output_config:
+      effort: low
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Fable is the top tier, above Opus. Thinking is always on; -nothink uses effort low.
+- key: claude-sonnet-5
+  family: claude
+  display_name: Claude Sonnet 5
+  tier: sonnet
+  flagship: false
+  release_date: '2026-06-30'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: native
+  api_model_id: claude-sonnet-5
+  openrouter_id: anthropic/claude-sonnet-5
+  reasoning: true
+  params: {}
+  nothink_params: &id001
+    thinking:
+      type: disabled
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-opus-5
+  family: claude
+  display_name: Claude Opus 5
+  tier: opus
+  flagship: false
+  release_date: '2026-07-24'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: native
+  api_model_id: claude-opus-5
+  openrouter_id: anthropic/claude-opus-5
+  reasoning: true
+  params: {}
+  nothink_params: *id001
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: 'Not flagship: Fable 5 is a higher tier of the same generation. Thinking can be disabled only
+    at effort high or below.'
 - key: claude-fable-5-1
   family: claude
   display_name: Claude Fable 5.1
   tier: fable
   flagship: true
-  release_date: '2026-08-01'
-  release_date_verified: false
-  release_source: null
+  release_date: '2026-09-01'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-fable-5-1
+  openrouter_id: anthropic/claude-fable-5.1
+  reasoning: true
   params: {}
-  status: unverified
-  notes: 'Seed list says ''5.1'': assumed Fable. Release date is a placeholder.'
-- key: claude-fable-5-2
-  family: claude
-  display_name: Claude Fable 5.2
-  tier: fable
-  flagship: true
-  release_date: '2026-10-01'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
-  reasoning: null
-  params: {}
-  status: unverified
-  notes: 'Seed list says ''5.2'': assumed Fable. Release date is a placeholder.'
+  nothink_params: *id002
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: claude-opus-5-5
   family: claude
   display_name: Claude Opus 5.5
   tier: opus
-  flagship: true
-  release_date: '2026-11-10'
-  release_date_verified: false
-  release_source: null
+  flagship: false
+  release_date: '2026-09-22'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-opus-5-5
+  openrouter_id: anthropic/claude-opus-5.5
+  reasoning: true
   params: {}
-  status: unverified
-  notes: Release date is a placeholder.
+  nothink_params: *id002
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: Thinking cannot be disabled; -nothink uses effort low. Default effort medium.
 - key: claude-sonnet-5-5
   family: claude
   display_name: Claude Sonnet 5.5
   tier: sonnet
   flagship: false
-  release_date: '2026-11-10'
-  release_date_verified: false
-  release_source: null
+  release_date: '2026-09-28'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-sonnet-5-5
+  openrouter_id: anthropic/claude-sonnet-5.5
+  reasoning: true
   params: {}
-  status: unverified
-  notes: Release date is a placeholder.
+  nothink_params:
+    thinking:
+      type: between_tools
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: '''disabled'' returns 400; between_tools skips up-front thinking (effort high or below).'
 - key: claude-haiku-5-5
   family: claude
   display_name: Claude Haiku 5.5
   tier: haiku
   flagship: false
-  release_date: '2026-11-10'
-  release_date_verified: false
-  release_source: null
+  release_date: '2026-10-07'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
   route: native
-  api_model_id: null
-  reasoning: null
+  api_model_id: claude-haiku-5-5
+  openrouter_id: anthropic/claude-haiku-5.5
+  reasoning: true
   params: {}
-  status: unverified
-  notes: Release date is a placeholder.
-- key: gpt-3-5-turbo
+  nothink_params: *id001
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: claude-fable-5-2
+  family: claude
+  display_name: Claude Fable 5.2
+  tier: fable
+  flagship: true
+  release_date: '2026-11-09'
+  release_date_verified: true
+  release_source: https://platform.claude.com/docs/en/release-notes/overview
+  route: native
+  api_model_id: claude-fable-5-2
+  openrouter_id: anthropic/claude-fable-5.2
+  reasoning: true
+  params: {}
+  nothink_params: *id002
+  status: available
+  retired_on: null
+  status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-3-5-turbo-0301
   family: chatgpt
-  display_name: GPT-3.5 Turbo
+  display_name: GPT-3.5 Turbo (0301)
   tier: full
   flagship: true
   release_date: '2023-03-01'
   release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_source: https://openai.com/index/introducing-chatgpt-and-whisper-apis/
+  route: none
+  api_model_id: gpt-3.5-turbo-0301
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
-- key: gpt-4
+  nothink_params: null
+  status: retired
+  retired_on: '2024-09-13'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Date implied by the snapshot ID and the launch post; the post shows no publish date.
+- key: gpt-4-0314
   family: chatgpt
-  display_name: GPT-4
+  display_name: GPT-4 (0314)
   tier: full
   flagship: true
   release_date: '2023-03-14'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://openai.com/index/gpt-4-research/
+  route: none
+  api_model_id: gpt-4-0314
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Original 0314 snapshot likely retired; 0613 may still be served (verify).
+  nothink_params: null
+  status: retired
+  retired_on: '2026-03-26'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: API waitlist at launch; GA July 2023.
+- key: gpt-3-5-turbo-0613
+  family: chatgpt
+  display_name: GPT-3.5 Turbo (0613)
+  tier: full
+  flagship: false
+  release_date: '2023-06-13'
+  release_date_verified: true
+  release_source: https://openai.com/index/function-calling-and-other-api-updates/
+  route: openrouter
+  api_model_id: gpt-3.5-turbo-0613
+  openrouter_id: openai/gpt-3.5-turbo-0613
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2024-09-13'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Still listed on OpenRouter; needs a probe call to confirm.
+- key: gpt-4-0613
+  family: chatgpt
+  display_name: GPT-4 (0613)
+  tier: full
+  flagship: true
+  release_date: '2023-06-13'
+  release_date_verified: true
+  release_source: https://openai.com/index/function-calling-and-other-api-updates/
+  route: openrouter
+  api_model_id: gpt-4-0613
+  openrouter_id: openai/gpt-4
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: openai/gpt-4 on OpenRouter is assumed to be 0613 (the alias target); needs a probe.
+- key: gpt-3-5-turbo-1106
+  family: chatgpt
+  display_name: GPT-3.5 Turbo (1106)
+  tier: full
+  flagship: false
+  release_date: '2023-11-06'
+  release_date_verified: true
+  release_source: https://openai.com/index/new-models-and-developer-products-announced-at-devday/
+  route: none
+  api_model_id: gpt-3.5-turbo-1106
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-09-28'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-4-1106-preview
+  family: chatgpt
+  display_name: GPT-4 Turbo preview (1106)
+  tier: full
+  flagship: true
+  release_date: '2023-11-06'
+  release_date_verified: true
+  release_source: https://openai.com/index/new-models-and-developer-products-announced-at-devday/
+  route: none
+  api_model_id: gpt-4-1106-preview
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-4-0125-preview
+  family: chatgpt
+  display_name: GPT-4 Turbo preview (0125)
+  tier: full
+  flagship: true
+  release_date: '2024-01-25'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: gpt-4-0125-preview
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-03-26'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-3-5-turbo-0125
+  family: chatgpt
+  display_name: GPT-3.5 Turbo (0125)
+  tier: full
+  flagship: false
+  release_date: '2024-02-01'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: gpt-3.5-turbo-0125
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: gpt-4-turbo
   family: chatgpt
   display_name: GPT-4 Turbo
   tier: full
   flagship: true
-  release_date: '2023-11-06'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2024-04-09'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: gpt-4-turbo-2024-04-09
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
-- key: gpt-4o
+- key: gpt-4o-2024-05-13
   family: chatgpt
-  display_name: GPT-4o
+  display_name: GPT-4o (May 2024)
   tier: full
   flagship: true
   release_date: '2024-05-13'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: openrouter
+  api_model_id: gpt-4o-2024-05-13
+  openrouter_id: openai/gpt-4o-2024-05-13
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Still listed on OpenRouter; needs a probe call to confirm.
 - key: gpt-4o-mini
   family: chatgpt
   display_name: GPT-4o mini
   tier: mini
   flagship: false
   release_date: '2024-07-18'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-4o-mini-2024-07-18
+  openrouter_id: openai/gpt-4o-mini-2024-07-18
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-4o-2024-08-06
+  family: chatgpt
+  display_name: GPT-4o (Aug 2024)
+  tier: full
+  flagship: true
+  release_date: '2024-08-06'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-4o-2024-08-06
+  openrouter_id: openai/gpt-4o-2024-08-06
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: o1-preview
   family: chatgpt
@@ -417,41 +788,75 @@
   tier: full
   flagship: true
   release_date: '2024-09-12'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o1-preview-2024-09-12
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
-  notes: Likely retired (verify).
+  nothink_params: null
+  status: retired
+  retired_on: '2025-07-28'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: o1-mini
   family: chatgpt
   display_name: o1-mini
   tier: mini
   flagship: false
   release_date: '2024-09-12'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o1-mini-2024-09-12
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-10-27'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-4o-2024-11-20
+  family: chatgpt
+  display_name: GPT-4o (Nov 2024)
+  tier: full
+  flagship: false
+  release_date: '2024-11-20'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-4o-2024-11-20
+  openrouter_id: openai/gpt-4o-2024-11-20
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: o1
   family: chatgpt
   display_name: o1
   tier: full
   flagship: true
-  release_date: '2024-12-05'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2024-12-17'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o1-2024-12-17
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: o3-mini
   family: chatgpt
@@ -459,41 +864,76 @@
   tier: mini
   flagship: false
   release_date: '2025-01-31'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o3-mini-2025-01-31
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: gpt-4-5
   family: chatgpt
-  display_name: GPT-4.5
+  display_name: GPT-4.5 (preview)
   tier: full
   flagship: true
   release_date: '2025-02-27'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: gpt-4.5-preview-2025-02-27
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Research preview, likely retired from the API (verify).
+  nothink_params: null
+  status: retired
+  retired_on: '2025-07-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: o1-pro
+  family: chatgpt
+  display_name: o1-pro
+  tier: pro
+  flagship: false
+  release_date: '2025-03-19'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o1-pro-2025-03-19
+  openrouter_id: null
+  reasoning: true
+  params: &id003
+    api: responses
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
 - key: gpt-4-1
   family: chatgpt
   display_name: GPT-4.1
   tier: full
-  flagship: true
+  flagship: false
   release_date: '2025-04-14'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-4.1-2025-04-14
+  openrouter_id: openai/gpt-4.1
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: gpt-4-1-mini
   family: chatgpt
@@ -501,13 +941,18 @@
   tier: mini
   flagship: false
   release_date: '2025-04-14'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-4.1-mini-2025-04-14
+  openrouter_id: openai/gpt-4.1-mini
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: available
+  retired_on: '2027-01-14'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: gpt-4-1-nano
   family: chatgpt
@@ -515,41 +960,120 @@
   tier: nano
   flagship: false
   release_date: '2025-04-14'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: openrouter
+  api_model_id: gpt-4.1-nano-2025-04-14
+  openrouter_id: openai/gpt-4.1-nano
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Still listed on OpenRouter; needs a probe call to confirm.
 - key: o3
   family: chatgpt
   display_name: o3
   tier: full
   flagship: true
   release_date: '2025-04-16'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: o3-2025-04-16
+  openrouter_id: openai/o3
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: &id006
+    reasoning_effort: low
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: RETIRES 2026-12-11. -nothink uses effort low (lowest documented).
 - key: o4-mini
   family: chatgpt
   display_name: o4-mini
   tier: mini
   flagship: false
   release_date: '2025-04-16'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: none
+  api_model_id: o4-mini-2025-04-16
+  openrouter_id: null
   reasoning: true
   params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-23'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: o3-pro
+  family: chatgpt
+  display_name: o3-pro
+  tier: pro
+  flagship: false
+  release_date: '2025-06-10'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: o3-pro-2025-06-10
+  openrouter_id: openai/o3-pro
+  reasoning: true
+  params: *id003
+  nothink_params: null
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Responses API only. RETIRES 2026-12-11.
+- key: gpt-oss-120b
+  family: chatgpt
+  display_name: gpt-oss-120b
+  tier: open
+  flagship: false
+  release_date: '2025-08-05'
+  release_date_verified: true
+  release_source: https://openai.com/index/introducing-gpt-oss/
+  route: openrouter
+  api_model_id: null
+  openrouter_id: openai/gpt-oss-120b
+  reasoning: true
+  params: {}
+  nothink_params:
+    extra_body:
+      reasoning:
+        effort: low
   status: unverified
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/changelog
+  checked: '2026-11-28'
+  notes: Open weights (Apache 2.0). OpenAI's own API pricing lists no price, so routed via OpenRouter.
+- key: gpt-oss-20b
+  family: chatgpt
+  display_name: gpt-oss-20b
+  tier: open
+  flagship: false
+  release_date: '2025-08-05'
+  release_date_verified: true
+  release_source: https://openai.com/index/introducing-gpt-oss/
+  route: openrouter
+  api_model_id: null
+  openrouter_id: openai/gpt-oss-20b
+  reasoning: true
+  params: {}
+  nothink_params:
+    extra_body:
+      reasoning:
+        effort: low
+  status: unverified
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/changelog
+  checked: '2026-11-28'
   notes: ''
 - key: gpt-5
   family: chatgpt
@@ -557,97 +1081,514 @@
   tier: full
   flagship: true
   release_date: '2025-08-07'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-5-2025-08-07
+  openrouter_id: openai/gpt-5
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: &id004
+    reasoning_effort: minimal
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: RETIRES 2026-12-11.
 - key: gpt-5-mini
   family: chatgpt
   display_name: GPT-5 mini
   tier: mini
   flagship: false
   release_date: '2025-08-07'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-5-mini-2025-08-07
+  openrouter_id: openai/gpt-5-mini
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: *id004
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: RETIRES 2026-12-11.
 - key: gpt-5-nano
   family: chatgpt
   display_name: GPT-5 nano
   tier: nano
   flagship: false
   release_date: '2025-08-07'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-5-nano-2025-08-07
+  openrouter_id: openai/gpt-5-nano
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: *id004
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: RETIRES 2026-12-11.
+- key: gpt-5-pro
+  family: chatgpt
+  display_name: GPT-5 pro
+  tier: pro
+  flagship: false
+  release_date: '2025-10-06'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5-pro-2025-10-06
+  openrouter_id: openai/gpt-5-pro
+  reasoning: true
+  params: *id003
+  nothink_params: null
+  status: available
+  retired_on: '2026-12-11'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Responses only, effort high only. $15/$120 per 1M tokens. RETIRES 2026-12-11.
 - key: gpt-5-1
   family: chatgpt
   display_name: GPT-5.1
   tier: full
   flagship: true
-  release_date: '2025-11-12'
-  release_date_verified: false
-  release_source: null
+  release_date: '2025-11-13'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gpt-5.1-2025-11-13
+  openrouter_id: openai/gpt-5.1
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: '2027-04-01'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Default reasoning effort is none.
+- key: gpt-5-2
+  family: chatgpt
+  display_name: GPT-5.2
+  tier: full
+  flagship: true
+  release_date: '2025-12-11'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.2-2025-12-11
+  openrouter_id: openai/gpt-5.2
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Default reasoning effort is none.
+- key: gpt-5-2-pro
+  family: chatgpt
+  display_name: GPT-5.2 Pro
+  tier: pro
+  flagship: false
+  release_date: '2025-12-11'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.2-pro-2025-12-11
+  openrouter_id: openai/gpt-5.2-pro
+  reasoning: true
+  params: *id003
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Responses only. $21/$168 per 1M tokens.
+- key: gpt-5-4
+  family: chatgpt
+  display_name: GPT-5.4
+  tier: full
+  flagship: true
+  release_date: '2026-03-05'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.4-2026-03-05
+  openrouter_id: openai/gpt-5.4
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Default reasoning effort is none.
+- key: gpt-5-4-pro
+  family: chatgpt
+  display_name: GPT-5.4 Pro
+  tier: pro
+  flagship: false
+  release_date: '2026-03-05'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.4-pro-2026-03-05
+  openrouter_id: openai/gpt-5.4-pro
+  reasoning: true
+  params: *id003
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Responses only. $30/$180 per 1M tokens.
+- key: gpt-5-4-mini
+  family: chatgpt
+  display_name: GPT-5.4 mini
+  tier: mini
+  flagship: false
+  release_date: '2026-03-17'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.4-mini-2026-03-17
+  openrouter_id: openai/gpt-5.4-mini
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-5-4-nano
+  family: chatgpt
+  display_name: GPT-5.4 nano
+  tier: nano
+  flagship: false
+  release_date: '2026-03-17'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.4-nano-2026-03-17
+  openrouter_id: openai/gpt-5.4-nano
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: '2027-04-01'
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-5-5
+  family: chatgpt
+  display_name: GPT-5.5
+  tier: full
+  flagship: true
+  release_date: '2026-04-24'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.5-2026-04-23
+  openrouter_id: openai/gpt-5.5
   reasoning: true
   params: {}
-  status: unverified
-  notes: Later releases to be added in M1.
+  nothink_params: &id005
+    reasoning_effort: none
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Changelog date 04-24; snapshot ID says 04-23.
+- key: gpt-5-5-pro
+  family: chatgpt
+  display_name: GPT-5.5 Pro
+  tier: pro
+  flagship: false
+  release_date: '2026-04-24'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.5-pro-2026-04-23
+  openrouter_id: openai/gpt-5.5-pro
+  reasoning: true
+  params: *id003
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Responses only. $30/$180 per 1M tokens.
+- key: gpt-5-6-sol
+  family: chatgpt
+  display_name: GPT-5.6 Sol
+  tier: full
+  flagship: true
+  release_date: '2026-07-09'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.6-sol
+  openrouter_id: openai/gpt-5.6-sol
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: No dated snapshot; the alias is the only ID.
+- key: gpt-5-6-terra
+  family: chatgpt
+  display_name: GPT-5.6 Terra
+  tier: mid
+  flagship: false
+  release_date: '2026-07-09'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.6-terra
+  openrouter_id: openai/gpt-5.6-terra
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: No dated snapshot; the alias is the only ID.
+- key: gpt-5-6-luna
+  family: chatgpt
+  display_name: GPT-5.6 Luna
+  tier: small
+  flagship: false
+  release_date: '2026-07-09'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-5.6-luna
+  openrouter_id: openai/gpt-5.6-luna
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: No dated snapshot; the alias is the only ID.
+- key: gpt-6-astra
+  family: chatgpt
+  display_name: GPT-6 Astra
+  tier: top
+  flagship: true
+  release_date: '2026-09-03'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6-astra
+  openrouter_id: openai/gpt-6-astra
+  reasoning: true
+  params: {}
+  nothink_params: *id006
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Effort none returns 400; -nothink uses low. No dated snapshot.
+- key: gpt-6-sol
+  family: chatgpt
+  display_name: GPT-6 Sol
+  tier: full
+  flagship: false
+  release_date: '2026-09-22'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6-sol
+  openrouter_id: openai/gpt-6-sol
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-6-luna
+  family: chatgpt
+  display_name: GPT-6 Luna
+  tier: small
+  flagship: false
+  release_date: '2026-09-22'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6-luna
+  openrouter_id: openai/gpt-6-luna
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-6-1-sol
+  family: chatgpt
+  display_name: GPT-6.1 Sol
+  tier: full
+  flagship: true
+  release_date: '2026-09-29'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6.1-sol
+  openrouter_id: openai/gpt-6.1-sol
+  reasoning: true
+  params: {}
+  nothink_params: *id006
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: No none/minimal effort; -nothink uses low.
+- key: gpt-6-1-terra
+  family: chatgpt
+  display_name: GPT-6.1 Terra
+  tier: mid
+  flagship: false
+  release_date: '2026-10-26'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6.1-terra
+  openrouter_id: openai/gpt-6.1-terra
+  reasoning: true
+  params: {}
+  nothink_params: *id005
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gpt-6-2-astra
+  family: chatgpt
+  display_name: GPT-6.2 Astra
+  tier: top
+  flagship: true
+  release_date: '2026-11-17'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6.2-astra
+  openrouter_id: openai/gpt-6.2-astra
+  reasoning: true
+  params: {}
+  nothink_params: *id006
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Effort none rejected; lowest accepted value not documented (low assumed, verify).
+- key: gpt-6-2-sol
+  family: chatgpt
+  display_name: GPT-6.2 Sol
+  tier: full
+  flagship: false
+  release_date: '2026-11-17'
+  release_date_verified: true
+  release_source: https://developers.openai.com/api/docs/changelog
+  route: native
+  api_model_id: gpt-6.2-sol
+  openrouter_id: openai/gpt-6.2-sol
+  reasoning: true
+  params: {}
+  nothink_params: *id006
+  status: available
+  retired_on: null
+  status_source: https://developers.openai.com/api/docs/deprecations
+  checked: '2026-11-28'
+  notes: Effort none rejected; lowest accepted value not documented (low assumed, verify).
 - key: gemini-1-0-pro
   family: gemini
   display_name: Gemini 1.0 Pro
   tier: pro
   flagship: true
   release_date: '2023-12-13'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-pro
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Likely retired (verify).
+  nothink_params: null
+  status: retired
+  retired_on: '2025-02-18'
+  status_source: https://aistudio.google.com/docs/changelog
+  checked: '2026-11-28'
+  notes: ''
 - key: gemini-1-5-pro
   family: gemini
   display_name: Gemini 1.5 Pro
   tier: pro
   flagship: true
-  release_date: '2024-02-15'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2024-04-09'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-1.5-pro
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2025-09-29'
+  status_source: https://aistudio.google.com/docs/changelog
+  checked: '2026-11-28'
+  notes: Announced 2024-02-15 (limited preview); public API preview 2024-04-09; GA 05-23.
 - key: gemini-1-5-flash
   family: gemini
   display_name: Gemini 1.5 Flash
   tier: flash
   flagship: false
-  release_date: '2024-05-14'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2024-05-10'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-1.5-flash
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-09-29'
+  status_source: https://aistudio.google.com/docs/changelog
+  checked: '2026-11-28'
+  notes: ''
+- key: gemini-1-5-flash-8b
+  family: gemini
+  display_name: Gemini 1.5 Flash-8B
+  tier: flash-8b
+  flagship: false
+  release_date: '2024-10-03'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-1.5-flash-8b
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-09-29'
+  status_source: https://aistudio.google.com/docs/changelog
+  checked: '2026-11-28'
   notes: ''
 - key: gemini-2-0-flash
   family: gemini
@@ -655,27 +1596,37 @@
   tier: flash
   flagship: true
   release_date: '2024-12-11'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-2.0-flash
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Experimental Dec 2024, GA Feb 2025 (verify which date to use).
+  nothink_params: null
+  status: retired
+  retired_on: '2026-06-01'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Experimental 2024-12-11; GA 2025-02-05.
 - key: gemini-2-0-flash-lite
   family: gemini
   display_name: Gemini 2.0 Flash-Lite
   tier: flash-lite
   flagship: false
   release_date: '2025-02-05'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-2.0-flash-lite
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-06-01'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
   notes: ''
 - key: gemini-2-5-pro
   family: gemini
@@ -683,56 +1634,325 @@
   tier: pro
   flagship: true
   release_date: '2025-03-25'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gemini-2.5-pro
+  openrouter_id: google/gemini-2.5-pro
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params:
+    thinking_config:
+      thinking_budget: 128
+  status: available
+  retired_on: '2026-12-01'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Experimental 03-25, GA 06-17. Existing users only. From 2026-12-01 calls reroute to another model.
+    Thinking cannot be disabled; -nothink uses the 128-token minimum.
 - key: gemini-2-5-flash
   family: gemini
   display_name: Gemini 2.5 Flash
   tier: flash
   flagship: false
   release_date: '2025-04-17'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gemini-2.5-flash
+  openrouter_id: google/gemini-2.5-flash
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params:
+    thinking_config:
+      thinking_budget: 0
+  status: available
+  retired_on: '2026-12-01'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Existing users only. From 2026-12-01 calls reroute to another model.
 - key: gemini-2-5-flash-lite
   family: gemini
   display_name: Gemini 2.5 Flash-Lite
   tier: flash-lite
   flagship: false
   release_date: '2025-06-17'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
   route: native
-  api_model_id: null
+  api_model_id: gemini-2.5-flash-lite
+  openrouter_id: google/gemini-2.5-flash-lite
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Since 2026-09-18 limited to projects with past usage.
 - key: gemini-3-pro
   family: gemini
   display_name: Gemini 3 Pro
   tier: pro
   flagship: true
   release_date: '2025-11-18'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-3-pro-preview
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
-  notes: Later releases to be added in M1.
+  nothink_params: null
+  status: retired
+  retired_on: '2026-03-09'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'The ID now points to Gemini 3.1 Pro: never call it for this release.'
+- key: gemini-3-flash
+  family: gemini
+  display_name: Gemini 3 Flash
+  tier: flash
+  flagship: false
+  release_date: '2025-12-17'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3-flash-preview
+  openrouter_id: google/gemini-3-flash-preview
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: minimal
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: ''
+- key: gemini-3-1-pro
+  family: gemini
+  display_name: Gemini 3.1 Pro
+  tier: pro
+  flagship: true
+  release_date: '2026-02-19'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3.1-pro-preview
+  openrouter_id: google/gemini-3.1-pro-preview
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Preview ID only. Whether 'minimal' works on Pro is undocumented.
+- key: gemini-3-1-flash-lite
+  family: gemini
+  display_name: Gemini 3.1 Flash-Lite
+  tier: flash-lite
+  flagship: false
+  release_date: '2026-03-03'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3.1-flash-lite
+  openrouter_id: google/gemini-3.1-flash-lite
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Preview 03-03, GA 05-07. Default thinking level is minimal (near-off).
+- key: gemini-3-5-flash
+  family: gemini
+  display_name: Gemini 3.5 Flash
+  tier: flash
+  flagship: false
+  release_date: '2026-05-19'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-3.5-flash
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-08'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'The ID reroutes to Gemini 3.6 Flash (OpenRouter too): never call it.'
+- key: gemini-3-5-flash-lite
+  family: gemini
+  display_name: Gemini 3.5 Flash-Lite
+  tier: flash-lite
+  flagship: false
+  release_date: '2026-07-21'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3.5-flash-lite
+  openrouter_id: google/gemini-3.5-flash-lite
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Default thinking level is minimal.
+- key: gemini-3-6-flash
+  family: gemini
+  display_name: Gemini 3.6 Flash
+  tier: flash
+  flagship: false
+  release_date: '2026-07-21'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3.6-flash
+  openrouter_id: google/gemini-3.6-flash
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: minimal
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: Whether 'minimal' is accepted is undocumented; verify.
+- key: gemini-3-7-flash
+  family: gemini
+  display_name: Gemini 3.7 Flash
+  tier: flash
+  flagship: false
+  release_date: '2026-08-13'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: none
+  api_model_id: gemini-3.7-flash
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-10-08'
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'The ID reroutes to Gemini 3.8 Flash (OpenRouter too): never call it.'
+- key: gemini-3-8-flash
+  family: gemini
+  display_name: Gemini 3.8 Flash
+  tier: flash
+  flagship: false
+  release_date: '2026-09-02'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-3.8-flash
+  openrouter_id: google/gemini-3.8-flash
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: '''minimal'' not supported.'
+- key: gemini-4-argon
+  family: gemini
+  display_name: Gemini 4 Argon
+  tier: efficient
+  flagship: false
+  release_date: '2026-10-13'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-4-argon
+  openrouter_id: google/gemini-4-argon
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'Gemini 4 uses element names. Docs: efficient frontier reasoning.'
+- key: gemini-4-carbon
+  family: gemini
+  display_name: Gemini 4 Carbon
+  tier: reasoning
+  flagship: true
+  release_date: '2026-11-10'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-4-carbon
+  openrouter_id: google/gemini-4-carbon
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'Docs: ''most capable reasoning''. Flagship choice is editorial.'
+- key: gemini-4-hydrogen
+  family: gemini
+  display_name: Gemini 4 Hydrogen
+  tier: coding
+  flagship: false
+  release_date: '2026-11-12'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-4-hydrogen
+  openrouter_id: google/gemini-4-hydrogen
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'Docs: everyday coding and agentic work.'
+- key: gemini-4-neon
+  family: gemini
+  display_name: Gemini 4 Neon
+  tier: frontier
+  flagship: true
+  release_date: '2026-11-18'
+  release_date_verified: true
+  release_source: https://aistudio.google.com/docs/changelog
+  route: native
+  api_model_id: gemini-4-neon
+  openrouter_id: google/gemini-4-neon
+  reasoning: true
+  params: {}
+  nothink_params:
+    thinking_config:
+      thinking_level: low
+  status: available
+  retired_on: null
+  status_source: https://aistudio.google.com/docs/deprecations
+  checked: '2026-11-28'
+  notes: 'Docs: ''frontier-level intelligence''. Flagship choice is editorial.'
 - key: grok-1
   family: grok
   display_name: Grok 1
@@ -740,166 +1960,477 @@
   flagship: true
   release_date: '2023-11-03'
   release_date_verified: false
-  release_source: null
-  route: unknown
+  release_source: https://x.ai/news/grok-os
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
+  nothink_params: null
   status: unreachable
-  notes: No public chat API that I know of; open weights released Mar 2024 (verify hosted options).
+  retired_on: null
+  status_source: https://docs.x.ai/developers/release-notes
+  checked: '2026-11-28'
+  notes: Chatbot on X only; never had an API. Open weights (Mar 2024) are an untuned base model and no
+    hosted provider serves them. Date is the X launch.
 - key: grok-1-5
   family: grok
   display_name: Grok 1.5
   tier: full
   flagship: true
   release_date: '2024-03-28'
-  release_date_verified: false
-  release_source: null
-  route: unknown
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-1.5
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
+  nothink_params: null
   status: unreachable
-  notes: No public API that I know of (verify).
+  retired_on: null
+  status_source: https://docs.x.ai/developers/release-notes
+  checked: '2026-11-28'
+  notes: Never on the public API.
 - key: grok-2
   family: grok
   display_name: Grok 2
   tier: full
   flagship: true
   release_date: '2024-08-13'
-  release_date_verified: false
-  release_source: null
-  route: native
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-2
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: unreachable
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: No API model ID found for the August 2024 release.
 - key: grok-2-mini
   family: grok
   display_name: Grok 2 mini
   tier: mini
   flagship: false
   release_date: '2024-08-13'
-  release_date_verified: false
-  release_source: null
-  route: native
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-2
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: unreachable
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: No API model ID found.
+- key: grok-beta
+  family: grok
+  display_name: Grok (beta)
+  tier: full
+  flagship: true
+  release_date: '2024-11-04'
+  release_date_verified: true
+  release_source: https://x.ai/news/api
+  route: none
+  api_model_id: grok-beta
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Retirement date unknown.
+- key: grok-2-1212
+  family: grok
+  display_name: Grok 2 (1212)
+  tier: full
+  flagship: true
+  release_date: '2024-12-12'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-1212
+  route: none
+  api_model_id: grok-2-1212
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Retirement date unknown.
 - key: grok-3
   family: grok
   display_name: Grok 3
   tier: full
   flagship: true
-  release_date: '2025-02-17'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2025-04-03'
+  release_date_verified: true
+  release_source: https://docs.x.ai/developers/release-notes
+  route: none
+  api_model_id: grok-3
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
+  notes: 'API date (announced 2025-02-17). The ID now redirects to grok-4.3: never call it.'
 - key: grok-3-mini
   family: grok
   display_name: Grok 3 mini
   tier: mini
   flagship: false
-  release_date: '2025-02-17'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date: '2025-04-03'
+  release_date_verified: true
+  release_source: https://docs.x.ai/developers/release-notes
+  route: none
+  api_model_id: grok-3-mini
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Retirement date unknown.
 - key: grok-4
   family: grok
   display_name: Grok 4
   tier: full
   flagship: true
   release_date: '2025-07-09'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4
+  route: none
+  api_model_id: grok-4-0709
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
+  notes: 'The ID redirects to grok-4.3: never call it.'
+- key: grok-4-fast-reasoning
+  family: grok
+  display_name: Grok 4 Fast (reasoning)
+  tier: fast
+  flagship: false
+  release_date: '2025-09-19'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-fast
+  route: none
+  api_model_id: grok-4-fast-reasoning
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
   notes: ''
-- key: grok-4-fast
+- key: grok-4-fast-non-reasoning
   family: grok
   display_name: Grok 4 Fast
   tier: fast
   flagship: false
   release_date: '2025-09-19'
-  release_date_verified: false
-  release_source: null
-  route: native
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-fast
+  route: none
+  api_model_id: grok-4-fast-non-reasoning
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
+  notes: ''
+- key: grok-4-1
+  family: grok
+  display_name: Grok 4.1
+  tier: full
+  flagship: true
+  release_date: '2025-11-17'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-1
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: null
   params: {}
-  status: unverified
-  notes: Later releases to be added in M1.
+  nothink_params: null
+  status: unreachable
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Consumer apps only; never on the API.
+- key: grok-4-1-fast-reasoning
+  family: grok
+  display_name: Grok 4.1 Fast (reasoning)
+  tier: fast
+  flagship: false
+  release_date: '2025-11-19'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-1-fast
+  route: none
+  api_model_id: grok-4-1-fast-reasoning
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
+  notes: ''
+- key: grok-4-1-fast-non-reasoning
+  family: grok
+  display_name: Grok 4.1 Fast
+  tier: fast
+  flagship: false
+  release_date: '2025-11-19'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-1-fast
+  route: none
+  api_model_id: grok-4-1-fast-non-reasoning
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-15'
+  status_source: https://docs.x.ai/developers/migration/may-15-retirement
+  checked: '2026-11-28'
+  notes: ''
+- key: grok-4-20-reasoning
+  family: grok
+  display_name: Grok 4.20 (reasoning)
+  tier: full
+  flagship: true
+  release_date: '2026-03-10'
+  release_date_verified: true
+  release_source: https://docs.x.ai/developers/release-notes
+  route: native
+  api_model_id: grok-4.20-0309-reasoning
+  openrouter_id: x-ai/grok-4.20
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Thinking-off counterpart is the separate grok-4-20-non-reasoning entry. Which variant x-ai/grok-4.20
+    serves is unknown.
+- key: grok-4-20-non-reasoning
+  family: grok
+  display_name: Grok 4.20
+  tier: full
+  flagship: false
+  release_date: '2026-03-10'
+  release_date_verified: true
+  release_source: https://docs.x.ai/developers/release-notes
+  route: native
+  api_model_id: grok-4.20-0309-non-reasoning
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: ''
+- key: grok-4-3
+  family: grok
+  display_name: Grok 4.3
+  tier: full
+  flagship: true
+  release_date: '2026-04-30'
+  release_date_verified: false
+  release_source: https://docs.x.ai/developers/models/grok-4.3
+  route: native
+  api_model_id: grok-4.3
+  openrouter_id: x-ai/grok-4.3
+  reasoning: true
+  params: {}
+  nothink_params:
+    reasoning_effort: none
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: No dated release note; date from the first archived copy of the model page. Default effort low.
+- key: grok-4-5
+  family: grok
+  display_name: Grok 4.5
+  tier: full
+  flagship: true
+  release_date: '2026-07-08'
+  release_date_verified: true
+  release_source: https://docs.x.ai/developers/release-notes
+  route: native
+  api_model_id: grok-4.5
+  openrouter_id: x-ai/grok-4.5
+  reasoning: true
+  params: {}
+  nothink_params: &id007
+    reasoning_effort: low
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: Thinking cannot be turned off; -nothink uses low. News post dated 07-16.
+- key: grok-4-6
+  family: grok
+  display_name: Grok 4.6
+  tier: full
+  flagship: true
+  release_date: '2026-08-12'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-6
+  route: native
+  api_model_id: grok-4.6
+  openrouter_id: x-ai/grok-4.6
+  reasoning: true
+  params: {}
+  nothink_params: *id007
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: ''
+- key: grok-4-7
+  family: grok
+  display_name: Grok 4.7
+  tier: full
+  flagship: true
+  release_date: '2026-09-21'
+  release_date_verified: true
+  release_source: https://x.ai/news/grok-4-7
+  route: native
+  api_model_id: grok-4.7
+  openrouter_id: x-ai/grok-4.7
+  reasoning: true
+  params: {}
+  nothink_params: *id007
+  status: available
+  retired_on: null
+  status_source: https://docs.x.ai/developers/models
+  checked: '2026-11-28'
+  notes: ''
 - key: mistral-7b
   family: lechat
   display_name: Mistral 7B
   tier: open
   flagship: true
   release_date: '2023-09-27'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/announcing-mistral-7b
+  route: none
+  api_model_id: open-mistral-7b
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: '2025-03-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Open weights (Apache 2.0). No hosted provider found.
 - key: mixtral-8x7b
   family: lechat
   display_name: Mixtral 8x7B
   tier: open
+  flagship: false
+  release_date: '2023-12-11'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mixtral-of-experts
+  route: none
+  api_model_id: open-mixtral-8x7b
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-03-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Open weights; no serverless host found.
+- key: mistral-medium-2312
+  family: lechat
+  display_name: Mistral Medium
+  tier: medium
   flagship: true
   release_date: '2023-12-11'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/la-plateforme
+  route: none
+  api_model_id: mistral-medium-2312
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-06-16'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
   notes: ''
-- key: mistral-small
-  family: lechat
-  display_name: Mistral Small
-  tier: small
-  flagship: false
-  release_date: '2024-02-26'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
-  reasoning: false
-  params: {}
-  status: unverified
-  notes: ''
-- key: mistral-large
+- key: mistral-large-2402
   family: lechat
   display_name: Mistral Large
   tier: large
   flagship: true
   release_date: '2024-02-26'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-large
+  route: none
+  api_model_id: mistral-large-2402
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-06-16'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-small-2402
+  family: lechat
+  display_name: Mistral Small
+  tier: small
+  flagship: false
+  release_date: '2024-02-26'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-large
+  route: none
+  api_model_id: mistral-small-2402
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-06-16'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
   notes: ''
 - key: mixtral-8x22b
   family: lechat
@@ -907,125 +2438,553 @@
   tier: open
   flagship: false
   release_date: '2024-04-17'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mixtral-8x22b
+  route: openrouter
+  api_model_id: open-mixtral-8x22b
+  openrouter_id: mistralai/mixtral-8x22b-instruct
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
-- key: mistral-large-2
+  nothink_params: null
+  status: retired
+  retired_on: '2025-03-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: mistral-nemo
+  family: lechat
+  display_name: Mistral NeMo
+  tier: open
+  flagship: false
+  release_date: '2024-07-18'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-nemo
+  route: openrouter
+  api_model_id: open-mistral-nemo-2407
+  openrouter_id: mistralai/mistral-nemo
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-07-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: mistral-large-2407
   family: lechat
   display_name: Mistral Large 2
   tier: large
   flagship: true
   release_date: '2024-07-24'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-large-2407
+  route: openrouter
+  api_model_id: mistral-large-2407
+  openrouter_id: mistralai/mistral-large-2407
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-03-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: mistral-small-2409
+  family: lechat
+  display_name: Mistral Small 24.09
+  tier: small
+  flagship: false
+  release_date: '2024-09-17'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/september-24-release
+  route: none
+  api_model_id: mistral-small-2409
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
   notes: ''
-- key: mistral-small-3
+- key: ministral-8b-2410
+  family: lechat
+  display_name: Ministral 8B
+  tier: small
+  flagship: false
+  release_date: '2024-10-16'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/ministraux
+  route: none
+  api_model_id: ministral-8b-2410
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-12-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: ministral-3b-2410
+  family: lechat
+  display_name: Ministral 3B
+  tier: small
+  flagship: false
+  release_date: '2024-10-16'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/ministraux
+  route: none
+  api_model_id: ministral-3b-2410
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-12-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-large-2411
+  family: lechat
+  display_name: Mistral Large 24.11
+  tier: large
+  flagship: true
+  release_date: '2024-11-18'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/pixtral-large
+  route: none
+  api_model_id: mistral-large-2411
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-05-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-small-2501
   family: lechat
   display_name: Mistral Small 3
   tier: small
   flagship: false
   release_date: '2025-01-30'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-small-3
+  route: openrouter
+  api_model_id: mistral-small-2501
+  openrouter_id: mistralai/mistral-small-24b-instruct-2501
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
-- key: mistral-small-3-1
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: mistral-small-2503
   family: lechat
   display_name: Mistral Small 3.1
   tier: small
   flagship: false
   release_date: '2025-03-17'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-small-3-1
+  route: openrouter
+  api_model_id: mistral-small-2503
+  openrouter_id: mistralai/mistral-small-3.1-24b-instruct
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
-- key: mistral-medium-3
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: mistral-medium-2505
   family: lechat
   display_name: Mistral Medium 3
   tier: medium
   flagship: true
   release_date: '2025-05-07'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-medium-3
+  route: none
+  api_model_id: mistral-medium-2505
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
-- key: magistral-medium
+  nothink_params: null
+  status: retired
+  retired_on: '2026-08-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Positioned as frontier-class at launch, above Large 24.11.
+- key: magistral-medium-2506
   family: lechat
-  display_name: Magistral Medium
+  display_name: Magistral Medium 1.0
   tier: medium
   flagship: false
   release_date: '2025-06-10'
-  release_date_verified: false
-  release_source: null
-  route: native
-  api_model_id: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/magistral
+  route: none
+  api_model_id: magistral-medium-2506
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
   notes: ''
-- key: mistral-large-3
+- key: magistral-small-2506
+  family: lechat
+  display_name: Magistral Small 1.0
+  tier: small
+  flagship: false
+  release_date: '2025-06-10'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/magistral
+  route: none
+  api_model_id: magistral-small-2506
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-small-2506
+  family: lechat
+  display_name: Mistral Small 3.2
+  tier: small
+  flagship: false
+  release_date: '2025-06-20'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: openrouter
+  api_model_id: mistral-small-2506
+  openrouter_id: mistralai/mistral-small-3.2-24b-instruct
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-07-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Retired by Mistral but still listed on OpenRouter; needs a probe call to confirm.
+- key: magistral-medium-2507
+  family: lechat
+  display_name: Magistral Medium 1.1
+  tier: medium
+  flagship: false
+  release_date: '2025-07-24'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: none
+  api_model_id: magistral-medium-2507
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: magistral-small-2507
+  family: lechat
+  display_name: Magistral Small 1.1
+  tier: small
+  flagship: false
+  release_date: '2025-07-24'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: none
+  api_model_id: magistral-small-2507
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2025-11-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-medium-2508
+  family: lechat
+  display_name: Mistral Medium 3.1
+  tier: medium
+  flagship: true
+  release_date: '2025-08-12'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: none
+  api_model_id: mistral-medium-2508
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-08-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: magistral-medium-2509
+  family: lechat
+  display_name: Magistral Medium 1.2
+  tier: medium
+  flagship: false
+  release_date: '2025-09-17'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: none
+  api_model_id: magistral-medium-2509
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-07-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: magistral-small-2509
+  family: lechat
+  display_name: Magistral Small 1.2
+  tier: small
+  flagship: false
+  release_date: '2025-09-17'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: none
+  api_model_id: magistral-small-2509
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: '2026-07-31'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: ''
+- key: mistral-large-2512
   family: lechat
   display_name: Mistral Large 3
   tier: large
   flagship: true
   release_date: '2025-12-02'
-  release_date_verified: false
-  release_source: null
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-3
   route: native
-  api_model_id: null
+  api_model_id: mistral-large-2512
+  openrouter_id: mistralai/mistral-large-2512
   reasoning: false
   params: {}
-  status: unverified
-  notes: Date uncertain. Later releases to be added in M1.
+  nothink_params: null
+  status: available
+  retired_on: '2027-04-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Deprecated 2026-10-31.
+- key: ministral-14b-2512
+  family: lechat
+  display_name: Ministral 3 14B
+  tier: small
+  flagship: false
+  release_date: '2025-12-02'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-3
+  route: native
+  api_model_id: ministral-14b-2512
+  openrouter_id: mistralai/ministral-14b-2512
+  reasoning: null
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Whether the API serves the instruct or reasoning variant is undocumented.
+- key: ministral-8b-2512
+  family: lechat
+  display_name: Ministral 3 8B
+  tier: small
+  flagship: false
+  release_date: '2025-12-02'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-3
+  route: native
+  api_model_id: ministral-8b-2512
+  openrouter_id: mistralai/ministral-8b-2512
+  reasoning: null
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Whether the API serves the instruct or reasoning variant is undocumented.
+- key: ministral-3b-2512
+  family: lechat
+  display_name: Ministral 3 3B
+  tier: small
+  flagship: false
+  release_date: '2025-12-02'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-3
+  route: native
+  api_model_id: ministral-3b-2512
+  openrouter_id: mistralai/ministral-3b-2512
+  reasoning: null
+  params: {}
+  nothink_params: null
+  status: available
+  retired_on: null
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Whether the API serves the instruct or reasoning variant is undocumented.
+- key: mistral-small-2603
+  family: lechat
+  display_name: Mistral Small 4
+  tier: small
+  flagship: false
+  release_date: '2026-03-16'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-small-4
+  route: native
+  api_model_id: mistral-small-2603
+  openrouter_id: mistralai/mistral-small-2603
+  reasoning: null
+  params: {}
+  nothink_params:
+    reasoning_effort: none
+  status: available
+  retired_on: null
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Hybrid; default reasoning effort undocumented.
+- key: mistral-medium-3-5
+  family: lechat
+  display_name: Mistral Medium 3.5
+  tier: medium
+  flagship: true
+  release_date: '2026-04-28'
+  release_date_verified: true
+  release_source: https://docs.mistral.ai/getting-started/changelog
+  route: native
+  api_model_id: mistral-medium-3-5-26-04
+  openrouter_id: mistralai/mistral-medium-3-5
+  reasoning: null
+  params: {}
+  nothink_params:
+    reasoning_effort: none
+  status: available
+  retired_on: '2027-04-30'
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Changelog 04-28; news post dated 05-22. Deprecated 2026-10-31.
+- key: mistral-large-4
+  family: lechat
+  display_name: Mistral Large 4
+  tier: large
+  flagship: true
+  release_date: '2026-10-06'
+  release_date_verified: true
+  release_source: https://mistral.ai/news/mistral-large-4
+  route: native
+  api_model_id: mistral-large-4-0
+  openrouter_id: mistralai/mistral-large-4-0
+  reasoning: true
+  params: {}
+  nothink_params:
+    reasoning_effort: low
+  status: available
+  retired_on: null
+  status_source: https://docs.mistral.ai/getting-started/models
+  checked: '2026-11-28'
+  notes: Public preview 10-06. Default effort high; lowest is low.
 - key: deepseek-llm-67b
   family: deepseek
   display_name: DeepSeek LLM 67B
-  tier: open
+  tier: full
   flagship: true
   release_date: '2023-11-29'
   release_date_verified: false
-  release_source: null
-  route: open_weights
+  release_source: https://huggingface.co/deepseek-ai/deepseek-llm-67b-chat
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
-  notes: Not in the seed list; first DeepSeek chat model (verify reachability).
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: Date is the Hugging Face repo creation. Never confirmed on the API; no host found.
 - key: deepseek-v2
   family: deepseek
   display_name: DeepSeek V2
   tier: full
   flagship: true
   release_date: '2024-05-06'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/updates
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v2-0517
+  family: deepseek
+  display_name: DeepSeek V2 (0517)
+  tier: full
+  flagship: true
+  release_date: '2024-05-17'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/updates
+  route: none
+  api_model_id: null
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: API-only update, no weights.
+- key: deepseek-v2-0628
+  family: deepseek
+  display_name: DeepSeek V2 (0628)
+  tier: full
+  flagship: true
+  release_date: '2024-06-28'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/updates
+  route: none
+  api_model_id: null
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
   notes: ''
 - key: deepseek-v2-5
   family: deepseek
@@ -1033,13 +2992,37 @@
   tier: full
   flagship: true
   release_date: '2024-09-05'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news0905
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: false
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v2-5-1210
+  family: deepseek
+  display_name: DeepSeek V2.5 (1210)
+  tier: full
+  flagship: true
+  release_date: '2024-12-10'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news1210
+  route: none
+  api_model_id: null
+  openrouter_id: null
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
   notes: ''
 - key: deepseek-v3
   family: deepseek
@@ -1047,27 +3030,75 @@
   tier: full
   flagship: true
   release_date: '2024-12-26'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news1226
+  route: openrouter
   api_model_id: null
+  openrouter_id: deepseek/deepseek-chat
   reasoning: false
   params: {}
-  status: unverified
-  notes: ''
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: OpenRouter's deepseek/deepseek-chat serves V3.
 - key: deepseek-r1
   family: deepseek
   display_name: DeepSeek R1
   tier: full
   flagship: true
   release_date: '2025-01-20'
-  release_date_verified: false
-  release_source: null
-  route: open_weights
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250120
+  route: none
   api_model_id: null
+  openrouter_id: null
   reasoning: true
   params: {}
-  status: unverified
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: OpenRouter lists no endpoint for the original R1.
+- key: deepseek-v3-0324
+  family: deepseek
+  display_name: DeepSeek V3 (0324)
+  tier: full
+  flagship: true
+  release_date: '2025-03-24'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250325
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-chat-v3-0324
+  reasoning: false
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-r1-0528
+  family: deepseek
+  display_name: DeepSeek R1 (0528)
+  tier: full
+  flagship: true
+  release_date: '2025-05-28'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250528
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-r1-0528
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
   notes: ''
 - key: deepseek-v3-1
   family: deepseek
@@ -1075,25 +3106,212 @@
   tier: full
   flagship: true
   release_date: '2025-08-21'
-  release_date_verified: false
-  release_source: null
-  route: native
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250821
+  route: openrouter
   api_model_id: null
+  openrouter_id: deepseek/deepseek-chat-v3.1
   reasoning: null
   params: {}
-  status: unverified
-  notes: Hybrid thinking (verify default).
+  nothink_params: &id008
+    extra_body:
+      reasoning:
+        enabled: false
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: Hybrid. OpenRouter's default thinking mode for it is unverified.
+- key: deepseek-v3-1-terminus
+  family: deepseek
+  display_name: DeepSeek V3.1 Terminus
+  tier: full
+  flagship: true
+  release_date: '2025-09-22'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250922
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v3.1-terminus
+  reasoning: null
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v3-2-exp
+  family: deepseek
+  display_name: DeepSeek V3.2-Exp
+  tier: full
+  flagship: true
+  release_date: '2025-09-29'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news250929
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v3.2-exp
+  reasoning: null
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
 - key: deepseek-v3-2
   family: deepseek
   display_name: DeepSeek V3.2
   tier: full
   flagship: true
   release_date: '2025-12-01'
-  release_date_verified: false
-  release_source: null
-  route: native
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news251201
+  route: openrouter
   api_model_id: null
+  openrouter_id: deepseek/deepseek-v3.2
   reasoning: null
   params: {}
-  status: unverified
-  notes: Date uncertain (V3.2-Exp was Sep 2025). Later releases to be added in M1.
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v3-2-speciale
+  family: deepseek
+  display_name: DeepSeek V3.2-Speciale
+  tier: reasoning
+  flagship: false
+  release_date: '2025-12-01'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news251201
+  route: none
+  api_model_id: null
+  openrouter_id: null
+  reasoning: true
+  params: {}
+  nothink_params: null
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: Temporary endpoint until 2025-12-15; OpenRouter lists no endpoint.
+- key: deepseek-v4-flash
+  family: deepseek
+  display_name: DeepSeek V4 Flash (preview)
+  tier: flash
+  flagship: false
+  release_date: '2026-04-24'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news260424
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v4-flash
+  reasoning: true
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v4-pro
+  family: deepseek
+  display_name: DeepSeek V4 Pro (preview)
+  tier: pro
+  flagship: true
+  release_date: '2026-04-24'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news260424
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v4-pro
+  reasoning: true
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v4-flash-0731
+  family: deepseek
+  display_name: DeepSeek V4 Flash (0731)
+  tier: flash
+  flagship: false
+  release_date: '2026-07-31'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/updates
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v4-flash-0731
+  reasoning: true
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v4-pro-0813
+  family: deepseek
+  display_name: DeepSeek V4 Pro
+  tier: pro
+  flagship: true
+  release_date: '2026-08-13'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news260813
+  route: native
+  api_model_id: deepseek-v4-pro
+  openrouter_id: deepseek/deepseek-v4-pro-0813
+  reasoning: true
+  params: {}
+  nothink_params: &id009
+    extra_body:
+      thinking:
+        type: disabled
+  status: available
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: Native name deepseek-v4-pro has served V4-Pro-0813 since 2026-08-13.
+- key: deepseek-v4-1-flash
+  family: deepseek
+  display_name: DeepSeek V4.1 Flash
+  tier: flash
+  flagship: false
+  release_date: '2026-09-10'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news260910
+  route: openrouter
+  api_model_id: null
+  openrouter_id: deepseek/deepseek-v4.1-flash
+  reasoning: true
+  params: {}
+  nothink_params: *id008
+  status: retired
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: ''
+- key: deepseek-v4-1-flash-1017
+  family: deepseek
+  display_name: DeepSeek V4.1 Flash (1017)
+  tier: flash
+  flagship: false
+  release_date: '2026-10-17'
+  release_date_verified: true
+  release_source: https://api-docs.deepseek.com/news/news261017
+  route: native
+  api_model_id: deepseek-flash
+  openrouter_id: deepseek/deepseek-v4.1-flash-1017
+  reasoning: true
+  params: {}
+  nothink_params: *id009
+  status: available
+  retired_on: null
+  status_source: https://api-docs.deepseek.com/updates
+  checked: '2026-11-28'
+  notes: Native name deepseek-flash has served it since 2026-10-17.

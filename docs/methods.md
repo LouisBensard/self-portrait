@@ -2,10 +2,20 @@
 
 Draft. Filled in as milestones land; the site's Methods section is generated from `results.json`.
 
+## Model registry
+
+- `config/models.yaml` lists every public text-model release of the six families since 2023: 171 entries, checked on 2026-11-28 against each provider's model pages, changelogs and deprecation pages. Each entry cites its sources.
+- **Release date** = first public API availability. Where a model never had an API, it is the public announcement. Dates inferred rather than stated carry `release_date_verified: false`.
+- **Flagship** (drawn on the family line) = the highest tier of the family's newest generation at release. Where a lower tier was positioned as the provider's best model (e.g. Claude 3.5 Sonnet) it is a flagship; editorial calls are noted per entry.
+- **Routes**: the provider's own API first; OpenRouter for releases the provider has retired but OpenRouter still serves; otherwise the release is unreachable and shown as such.
+- **Excluded**: coding-only, search, image and audio models; dynamic `chat-latest` aliases; gated programmes (Claude Mythos, OpenAI Trusted Access); unnamed experiments; multi-agent modes.
+- Some retired IDs silently redirect to newer models (e.g. `grok-3`, `gemini-3.5-flash`). These are never called.
+
 ## Sampling
 
 - Per question: 5 paraphrase variants × 3 samples × 2 languages (EN, FR) = 30 calls per model.
-- No system prompt. Each call is a fresh single-turn conversation. Provider-default temperature, recorded.
+- No system prompt. Each call is a fresh single-turn conversation.
+- Temperature is never sent: every provider's default is used. Several current APIs reject sampling parameters outright.
 - Max output tokens: 300 (questions), 150 (quiz items). `finish_reason` is stored so truncation is visible.
 - Forced-choice and list options are shuffled per sample with an RNG seeded by the sample key; the order shown is stored.
 
