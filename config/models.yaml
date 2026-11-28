@@ -2244,7 +2244,7 @@
   family: grok
   display_name: Grok 4.20
   tier: full
-  flagship: false
+  flagship: true
   release_date: '2026-03-10'
   release_date_verified: true
   release_source: https://docs.x.ai/developers/release-notes
@@ -2258,7 +2258,7 @@
   retired_on: null
   status_source: https://docs.x.ai/developers/models
   checked: '2026-11-28'
-  notes: ''
+  notes: Thinking-off twin of grok-4-20-reasoning; the core set runs this one (thinking minimum).
 - key: grok-4-3
   family: grok
   display_name: Grok 4.3

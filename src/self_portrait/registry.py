@@ -113,6 +113,33 @@ class Model(BaseModel):
         return self
 
 
+ThinkingMode = Literal["none", "off", "low", "always"]
+_OFF_VALUES = {"none", "minimal", "disabled"}
+
+
+def _leaves(obj: object) -> list[object]:
+    if isinstance(obj, dict):
+        return [leaf for v in obj.values() for leaf in _leaves(v)]
+    return [obj]
+
+
+def thinking_mode(m: Model) -> ThinkingMode:
+    """How much a model thinks when run at minimum thinking (the run setting).
+
+    none = never thinks; off = thinking switched off (or "minimal");
+    low = cannot switch off, runs at its lowest documented level; always = cannot reduce.
+    """
+    if not m.reasoning:
+        return "none"
+    if m.nothink_params is None:
+        return "always"
+    leaves = _leaves(m.nothink_params)
+    budget = m.nothink_params.get("thinking_config", {}).get("thinking_budget")
+    if budget == 0 or any(v in _OFF_VALUES for v in leaves if isinstance(v, str)):
+        return "off"
+    return "low"
+
+
 def load_registry(path: Path | None = None) -> list[Model]:
     """Load the registry, sorted by release date then key. Raises on duplicate keys."""
     path = path or CONFIG_DIR / "models.yaml"

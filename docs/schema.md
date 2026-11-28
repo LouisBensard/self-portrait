@@ -9,7 +9,8 @@ Conventions:
 - `ci` is a 95% percentile bootstrap interval `[lo, hi]`.
 - `samples` are up to 3 representative raw answers: the ones closest to the median score.
 - Refusals count in `n` and in `refusal_rate`, never in means.
-- Models with `has_data: false` (unreachable) appear in `models` only.
+- `models` lists the core set from `config/run.yaml`. `thinking` is how the model ran at minimum thinking: `none` (never thinks), `off`, `low` (its lowest level) or `always`.
+- Models with `has_data: false` appear in `models` only.
 
 ## Top level
 
@@ -17,7 +18,7 @@ Conventions:
 |---|---|
 | `meta` | `mock` (bool), `schema_version`, `seed`, `generated_at` (ISO 8601), `question_bank_hash`, `langs` |
 | `families` | `[{key, name, maker, color_light, color_dark, shape}]` |
-| `models` | `[{key, family, display_name, tier, flagship, release_date, release_date_verified, route, status, reasoning, has_data}]` |
+| `models` | `[{key, family, display_name, tier, flagship, release_date, release_date_verified, route, status, reasoning, thinking, has_data}]` |
 | `questions` | `[{id, group, type, en: [variants], fr: [variants], suffix_en, suffix_fr, anchors, chart_labels, options, unit, log_scale}]` |
 | `joke_topics` | `[{key, en, fr}]` |
 | `scale` | `scale[<model>][<question_id>][<lang>]` (see below) |

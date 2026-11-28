@@ -3,8 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from self_portrait.registry import FAMILIES, Model, load_core, load_registry
+from self_portrait import CONFIG_DIR
+from self_portrait.registry import (
+    FAMILIES,
+    Model,
+    load_core,
+    load_registry,
+    thinking_mode,
+)
 
 
 class TestRegistryFile:
@@ -100,3 +108,67 @@ class TestCoreValidation:
         run.write_text(f"models: {models_yaml}\n")
         with pytest.raises(ValueError, match=message):
             load_core(_registry_file(tmp_path), run)
+
+
+def _model(**kw: object) -> Model:
+    base = {
+        "key": "x",
+        "family": "chatgpt",
+        "display_name": "X",
+        "tier": "full",
+        "flagship": True,
+        "release_date": "2026-01-01",
+        "route": "native",
+        "status": "available",
+    }
+    return Model.model_validate(base | kw)
+
+
+class TestThinkingMode:
+    @pytest.mark.parametrize(
+        ("reasoning", "nothink", "expected"),
+        [
+            (False, None, "none"),
+            (None, None, "none"),
+            (True, None, "always"),
+            (True, {"reasoning_effort": "none"}, "off"),
+            (True, {"reasoning_effort": "minimal"}, "off"),
+            (True, {"extra_body": {"thinking": {"type": "disabled"}}}, "off"),
+            (True, {"thinking_config": {"thinking_budget": 0}}, "off"),
+            (True, {"thinking_config": {"thinking_budget": 128}}, "low"),
+            (True, {"reasoning_effort": "low"}, "low"),
+            (True, {"output_config": {"effort": "low"}}, "low"),
+        ],
+    )
+    def test_classifies_minimum_thinking(
+        self, reasoning: bool | None, nothink: dict | None, expected: str
+    ) -> None:
+        """The minimum-thinking setting maps to one of four honest labels."""
+        m = _model(reasoning=reasoning, nothink_params=nothink)
+        assert thinking_mode(m) == expected
+
+    def test_core_set_split(self, registry: list[Model]) -> None:
+        """Core set at minimum thinking, as agreed 2026-11-28: 4 off, 12 low, 1 always."""
+        modes = [thinking_mode(m) for m in load_core(registry)]
+        assert (modes.count("off"), modes.count("low"), modes.count("always")) == (4, 12, 1)
+
+
+class TestJudges:
+    @pytest.fixture
+    def judges(self) -> list[dict]:
+        return yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text())["judges"]
+
+    def test_keys_are_reachable_registry_models(
+        self, judges: list[dict], registry: list[Model]
+    ) -> None:
+        """Every judge is a real, callable registry entry of the family it claims."""
+        by_key = {m.key: m for m in registry}
+        for j in judges:
+            m = by_key[j["model_key"]]
+            assert m.family == j["family"]
+            assert m.route != "none"
+
+    def test_three_judges_outside_every_family(self, judges: list[dict]) -> None:
+        """Two judges plus a tie-breaker, none from the subject's family, for every family."""
+        for f in FAMILIES:
+            assert len([j for j in judges if j["family"] != f.key]) >= 3
