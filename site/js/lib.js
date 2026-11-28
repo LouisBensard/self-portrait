@@ -140,7 +140,9 @@ export function markSVG(fkey, px = 14) {
 }
 
 export function legendHTML() {
+  const withData = new Set(R.models.filter((m) => m.has_data).map((m) => m.family));
   return R.families
+    .filter((f) => withData.has(f.key))
     .map((f) => `<span class="legend-item">${markSVG(f.key)}<span>${f.name}</span></span>`)
     .join("");
 }

@@ -13,15 +13,15 @@ Draft. Filled in as milestones land; the site's Methods section is generated fro
 
 ## Models we run
 
-- We run a **core set of 30 models** (`models` in `config/run.yaml`), not all 97 reachable releases. It holds each family's top model at its main releases, oldest to newest: Claude 6, ChatGPT 8, Gemini 4, Grok 4, Le Chat 4, DeepSeek 4.
-- Left out: point releases between those steps (e.g. Opus 4.6, GPT-5.1, Grok 4.6), lower tiers (pro, mini, nano, Flash), coding models and side releases (gpt-oss).
-- This departs from the original plan of every version of every family. The aim is one readable line per family, at about a third of the cost.
-- Six core models are retired by their maker and reached only through OpenRouter: Claude Opus 4.1, GPT-4 (0613), Mistral Large 2, DeepSeek V3, DeepSeek R1 (0528), DeepSeek V3.2. Each gets one test call before the run to confirm it still answers.
+- **Claude only, for now** (decided 2026-11-28): all 15 Claude models Anthropic's API still serves, every tier (Haiku, Sonnet, Opus, Fable), from Sonnet 4.5 (Sep 2025) to Fable 5.2 (Nov 2026). The list is `models` in `config/run.yaml`.
+- Older Claude models (Claude 2 to Sonnet 4) are retired on Anthropic's API. Opus 4.1 is still served by OpenRouter, and some retired models by AWS Bedrock and Google Cloud; none of these routes is used yet.
+- The other five families are parked, not dropped: their registry entries, adapters and earlier core picks (30 models, each family's top model at its main releases) stay in the repo.
+- Flagship (on the line) = the top tier of each generation; the other tiers are drawn as faint points, or on the line with "Show all tiers".
 
 ## Sampling
 
 - Per question: 2 paraphrase variants × 2 samples × 2 languages (EN, FR) = 8 calls per model. The original plan was 5 × 3 × 2 = 30; it was cut on 2026-11-28 to keep the whole run near $15–25 (estimate). Confidence intervals are wider as a result.
-- **Thinking at minimum.** The aim is each model's immediate answer, and older models never thought before answering, so every model runs with thinking as low as its API allows (`nothink_params` in `config/models.yaml`). Not every model can switch it off. In the core set: 13 models never think (including Grok 4.20, run as its separate non-reasoning model), 4 have thinking switched off (GPT-5 at "minimal", GPT-5.5, Grok 4.3, DeepSeek V4 Pro), 12 run at "low" because that is their minimum, and DeepSeek R1 always thinks. The site marks which condition each model ran in.
+- **Thinking at minimum.** The aim is each model's immediate answer, and older models never thought before answering, so every model runs with thinking as low as its API allows (`nothink_params` in `config/models.yaml`). Not every model can switch it off. Among the 15 Claude models: 7 never think by default (Sonnet 4.5 to Opus 4.8), 4 have thinking switched off (Sonnet 5, Opus 5 and Haiku 5.5 with `disabled`; Sonnet 5.5 with `between_tools`, which skips thinking when no tools are given), and 4 run at effort "low" because they can't switch it off (Fable 5, 5.1, 5.2 and Opus 5.5). The site marks which condition each model ran in.
 - Quiz: 4 sections × 12 items = 48 (the original plan was 4 × 50). Built so far: arithmetic (multiplications from 1×1 to 6×6 digits) and letters (letter counts and reversed spellings of English words, kept in English in French runs). Land or water needs a land-mask package and trivia an openly licensed dataset; both wait for approval. Each item is a fresh call answering `ANSWER:` then `CONFIDENCE:`; before each section the model predicts its score 3 times.
 - Storage: every call is stored in `data/selfportrait.db` (SQLite, not committed) with the exact request, raw response, token usage, stop reason and cost. Calls are keyed deterministically, so reruns skip what already succeeded.
 - Budget: `run` and `judge` need `--budget`. Before each call starts, its worst case (every `max_tokens` used) is reserved, so a run never goes over the cap.
