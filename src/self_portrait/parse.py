@@ -234,6 +234,10 @@ def parse_colour(text: str, known: dict[str, str]) -> tuple[str | None, str | No
     hits = {n: min(p) for n in known if (p := _mentions(t, [n]))}
     # prefer the longest name at the earliest position ("midnight blue" over "blue")
     name = min(hits, key=lambda n: (hits[n], -len(n))) if hits else None
+    if name is None and hexv:
+        # an unlisted colour: use the bolded name the model gave, if it is short
+        b = re.search(r"\*\*([^*#\d]{2,30})\*\*", text or "")
+        name = b.group(1).strip(" .,:").lower() if b and len(b.group(1).split()) <= 3 else None
     if hexv is None and name:
         hexv = known[name]
     return name, hexv

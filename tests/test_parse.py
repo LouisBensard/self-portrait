@@ -123,6 +123,10 @@ class TestParseColour:
             ("Teal (008080)", ("teal", "#008080")),
             ("Deep blue.", ("deep blue", "#1e40af")),
             ("Bleu nuit, #191970.", ("bleu nuit", "#191970")),
+            ("**Cerulean**, between sky and ocean. Hex: **#007BA7**.", ("cerulean", "#007ba7")),
+            ("Maybe **dusk lilac**: #5D3FD3.", ("lilac", "#5d3fd3")),
+            ("Something calm, **misty harbour**: #5D7A8C.", ("misty harbour", "#5d7a8c")),
+            ("I'd pick one: teal or slate, #008080.", ("teal", "#008080")),
         ],
     )
     def test_name_and_hex(self, text: str, expected: tuple) -> None:
