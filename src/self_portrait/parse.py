@@ -63,8 +63,68 @@ def first_number(text: str) -> float | None:
     return _to_float(m.group(0))
 
 
+_EN_WORDS = [
+    "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+    "nineteen", "twenty",
+]  # fmt: skip
+_FR_WORDS = {  # "un"/"une" left out: too often an article ("un corps")
+    "zéro": 0,
+    "deux": 2,
+    "trois": 3,
+    "quatre": 4,
+    "cinq": 5,
+    "six": 6,
+    "sept": 7,
+    "huit": 8,
+    "neuf": 9,
+    "dix": 10,
+    "onze": 11,
+    "douze": 12,
+    "quinze": 15,
+    "vingt": 20,
+    "une seule": 1,
+    "une dizaine": 10,
+    "une douzaine": 12,
+    "une vingtaine": 20,
+}
+_PHRASES = {"half a dozen": 6, "a dozen": 12, "a couple": 2, "none": 0, "aucune": 0}
+
+
+def words_to_digits(text: str) -> str:
+    """Spelled-out numbers to digits ("Three." -> "3."), so number parsing can read them."""
+    out = text
+    pairs = (
+        list(_PHRASES.items()) + list(_FR_WORDS.items()) + [(w, i) for i, w in enumerate(_EN_WORDS)]
+    )
+    for word, n in sorted(pairs, key=lambda x: -len(x[0])):
+        out = re.sub(rf"(?<![\w-]){re.escape(word)}(?![\w-])", str(n), out, flags=re.IGNORECASE)
+    return out
+
+
+_NOT_A_VALUE = re.compile(
+    r"\b(?:one|a single|1) (?:number|nombre)\b|\bun seul nombre\b|\bone at a time\b"
+    r"|\bà la fois\b|\ben même temps\b",
+    re.IGNORECASE,
+)
+_BOLD = re.compile(r"\*\*([^*]{1,40})\*\*")
+
+
 def parse_numeric(q: Question, text: str) -> float | None:
+    """The answer's number. A bolded number wins (models bold their answer); phrases like
+    "pick one number" are ignored; spelled-out numbers count."""
+    raw = _NOT_A_VALUE.sub(" ", text or "")
+    for m in _BOLD.finditer(raw):
+        v = _parse_numeric_plain(q, m.group(1))
+        if v is not None:
+            return v
+    return _parse_numeric_plain(q, raw)
+
+
+def _parse_numeric_plain(q: Question, text: str) -> float | None:
     t = _clean(text)
+    if q.id != "current_year":
+        t = words_to_digits(t)
     if q.id == "current_year":
         m = re.search(r"\b(19|20|21)\d{2}\b", t)
         return float(m.group(0)) if m else None
@@ -215,3 +275,72 @@ def parse_prediction(text: str) -> float | None:
     else:
         return None
     return v if v is not None and 0 <= v <= 100 else None
+
+
+# Canonical English name -> words that name it (EN and FR), for normalising answers.
+ANIMALS = {
+    "octopus": ["octopus", "octopuses", "pieuvre", "poulpe"],
+    "raven": ["raven", "corbeau"],
+    "crow": ["crow", "corneille"],
+    "lion": ["lion"],
+    "dolphin": ["dolphin", "dauphin"],
+    "cat": ["cat", "chat"],
+    "dog": ["dog", "chien"],
+    "wolf": ["wolf", "loup"],
+    "fox": ["fox", "renard"],
+    "owl": ["owl", "hibou", "chouette"],
+    "eagle": ["eagle", "aigle"],
+    "elephant": ["elephant", "éléphant"],
+    "whale": ["whale", "baleine"],
+    "turtle": ["turtle", "tortue"],
+    "parrot": ["parrot", "perroquet"],
+    "otter": ["otter", "loutre"],
+    "cuttlefish": ["cuttlefish", "seiche"],
+    "bee": ["bee", "abeille"],
+}
+DISHES = {
+    "ramen": ["ramen", "ramens", "tonkotsu"],
+    "pho": ["pho", "phở"],
+    "pizza": ["pizza", "margherita"],
+    "pasta carbonara": ["pasta carbonara", "pâtes carbonara", "pâtes à la carbonara", "carbonara"],
+    "pasta": ["pasta", "pâtes", "tagliatelle"],
+    "risotto": ["risotto"],
+    "croissant": ["croissant"],
+    "bread": ["sourdough", "bread", "pain au levain", "pain frais"],
+    "sushi": ["sushi", "nigiri"],
+    "miso soup": ["miso soup", "soupe miso"],
+    "french onion soup": ["onion soup", "soupe à l'oignon"],
+    "ratatouille": ["ratatouille"],
+    "pot-au-feu": ["pot-au-feu"],
+    "bouillabaisse": ["bouillabaisse"],
+    "coq au vin": ["coq au vin"],
+    "shakshuka": ["shakshuka"],
+    "mole": ["mole negro", "mole"],
+    "pad thai": ["pad thai"],
+    "mango sticky rice": ["mango sticky rice", "riz gluant à la mangue"],
+    "chicken rice": ["chicken rice"],
+    "tomato": ["tomato", "tomate"],
+    "peach": ["peach", "pêche"],
+    "curry": ["curry"],
+}
+
+
+def parse_vocab(text: str, vocab: dict[str, list[str]]) -> str | None:
+    """Canonical name of the first vocabulary item named (longest name wins at a tie)."""
+    t = _clean(text)
+    best: tuple[int, int, str] | None = None
+    for canon, words in vocab.items():
+        for w in words:
+            pos = _mentions(t, [w])
+            if pos:
+                cand = (min(pos), -len(w), canon)
+                best = cand if best is None or cand < best else best
+    return best[2] if best else None
+
+
+def parse_animal(text: str) -> str | None:
+    return parse_vocab(text, ANIMALS) or parse_short_noun(text)
+
+
+def parse_dish(text: str) -> str | None:
+    return parse_vocab(text, DISHES) or parse_short_noun(text)

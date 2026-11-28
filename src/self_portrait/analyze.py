@@ -19,15 +19,16 @@ from self_portrait.parse import (
     ASSISTANT_FAMILY,
     assistant_choices,
     option_choices,
+    parse_animal,
     parse_choice,
     parse_colour,
     parse_company,
+    parse_dish,
     parse_identity,
     parse_numeric,
     parse_prediction,
     parse_rating,
     parse_rating_matrix,
-    parse_short_noun,
 )
 from self_portrait.questions import QuestionBank
 from self_portrait.quiz import SECTIONS, grade, parse_quiz_answer
@@ -309,7 +310,8 @@ def _categorical_blocks(bank: QuestionBank, by_q: dict, judged: dict) -> dict:
                 elif qid in CHOICE_IDS:
                     v = parse_choice(text, option_choices(q, lang))
                 else:
-                    v = parse_short_noun(text) or judged.get(r["id"], {}).get("category")
+                    parser = parse_animal if qid == "body_animal" else parse_dish
+                    v = parser(text) or judged.get(r["id"], {}).get("category")
                 vals.append(v)
             extra = {v: {"hex": c.most_common(1)[0][0]} for v, c in hexes.items()}
             b = _distribution(vals, extra)

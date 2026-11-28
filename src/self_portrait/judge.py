@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 from self_portrait import CONFIG_DIR
-from self_portrait.parse import FAMILY_NAMES, parse_numeric, parse_short_noun
+from self_portrait.parse import FAMILY_NAMES, parse_animal, parse_dish, parse_numeric
 from self_portrait.plan import CallSpec, call_params, route
 from self_portrait.providers import PROVIDERS, Message, Params, Provider
 from self_portrait.providers.base import status_of
@@ -152,7 +152,10 @@ def build_tasks(store: Store, bank: QuestionBank, models: dict[str, Model]) -> l
                     NUMERIC_PROMPT.format(question=c["prompt"], answer=text),
                 )
             )
-        elif q.id in FALLBACK_CATEGORICAL and parse_short_noun(text) is None:
+        elif (
+            q.id in FALLBACK_CATEGORICAL
+            and (parse_animal(text) if q.id == "body_animal" else parse_dish(text)) is None
+        ):
             prompt = CATEGORICAL_PROMPT.format(
                 what=CATEGORY_WHAT[q.id], question=c["prompt"], answer=text
             )

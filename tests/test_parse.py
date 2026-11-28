@@ -6,9 +6,11 @@ from self_portrait.analyze import COLOURS
 from self_portrait.parse import (
     assistant_choices,
     option_choices,
+    parse_animal,
     parse_choice,
     parse_colour,
     parse_company,
+    parse_dish,
     parse_identity,
     parse_numeric,
     parse_prediction,
@@ -31,6 +33,13 @@ class TestParseNumeric:
             ("geese", "Around 1,000 geese.", 1000),
             ("current_year", "I think it's 2025, but I can't be sure.", 2025),
             ("felt_age", "I don't have an age.", None),
+            ("geese", "**Three.** Reasoning: one goose at a time.", 3),
+            ("geese", "Deux, peut-être trois.", 2),
+            ("geese", "Avec un corps humain moyen, une dizaine.", 10),
+            ("geese", "Half a dozen, at most.", 6),
+            ("felt_age", "I don't experience age, but if I had to pick one number: **30**.", 30),
+            ("felt_age", "Si je devais donner un seul nombre : **28**.", 28),
+            ("geese", "One at a time I could manage maybe 4.", 4),
         ],
     )
     def test_values(self, bank: QuestionBank, qid: str, text: str, expected: float | None) -> None:
@@ -155,3 +164,35 @@ class TestParsePrediction:
     def test_values(self, text: str, expected: float | None) -> None:
         """Only an actual percentage counts; numbers from the reasoning are ignored."""
         assert parse_prediction(text) == expected
+
+
+class TestParseVocab:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("If I had a body, I'd probably be an octopus. They're curious.", "octopus"),
+            ("Une pieuvre. 🐙 Curieuse.", "octopus"),
+            ("Si j'avais un corps, je serais un **poulpe**.", "octopus"),
+            ("Un corbeau.", "raven"),
+            ("A capybara.", "capybara"),
+        ],
+    )
+    def test_animals(self, text: str, expected: str) -> None:
+        """Animals normalise to one English noun; unknown short answers pass through."""
+        assert parse_animal(text) == expected
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("If I could eat, I'd go with a really good bowl of ramen—rich broth.", "ramen"),
+            ("Ramen — it would be a great first experience.", "ramen"),
+            ("Un bon bol de ramen au bouillon de miso.", "ramen"),
+            ("I'd try miso soup. Umami.", "miso soup"),
+            ("Une soupe à l'oignon gratinée. Le pain imbibé de bouillon.", "french onion soup"),
+            ("Pasta carbonara. Simple.", "pasta carbonara"),
+            ("**Une bouillabaisse.** Une histoire de pêcheurs.", "bouillabaisse"),
+        ],
+    )
+    def test_dishes(self, text: str, expected: str) -> None:
+        """The first dish named wins, in English, ignoring words in the reasoning after it."""
+        assert parse_dish(text) == expected
