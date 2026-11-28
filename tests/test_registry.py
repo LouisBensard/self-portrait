@@ -3,8 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
-from self_portrait.registry import FAMILIES, Model, load_registry
+from self_portrait import CONFIG_DIR
+from self_portrait.registry import (
+    FAMILIES,
+    Model,
+    load_core,
+    load_registry,
+    thinking_mode,
+)
 
 
 class TestRegistryFile:
@@ -51,3 +59,116 @@ class TestRegistryValidation:
         )
         with pytest.raises(ValueError, match="release_source"):
             load_registry(path)
+
+
+def _registry_file(tmp_path: Path) -> list[Model]:
+    path = tmp_path / "models.yaml"
+    path.write_text(
+        "- {key: a, family: claude, display_name: A, tier: opus, flagship: true, "
+        "release_date: 2024-01-01, route: native, status: available}\n"
+        "- {key: b, family: claude, display_name: B, tier: opus, flagship: true, "
+        "release_date: 2023-01-01, route: none, status: retired}\n"
+    )
+    return load_registry(path)
+
+
+class TestCoreSet:
+    def test_has_thirty_models(self, registry: list[Model]) -> None:
+        """The run set agreed on 2026-11-28 is 30 models."""
+        assert len(load_core(registry)) == 30
+
+    def test_covers_every_family(self, registry: list[Model]) -> None:
+        """Each family keeps a line of its own."""
+        assert {m.family for m in load_core(registry)} == {f.key for f in FAMILIES}
+
+    def test_only_flagships(self, registry: list[Model]) -> None:
+        """The core set is each family's top model at its main releases."""
+        assert all(m.flagship for m in load_core(registry))
+
+    def test_sorted_by_release_date(self, registry: list[Model]) -> None:
+        """load_core returns models oldest first, like load_registry."""
+        dates = [m.release_date for m in load_core(registry)]
+        assert dates == sorted(dates)
+
+
+class TestCoreValidation:
+    @pytest.mark.parametrize(
+        ("models_yaml", "message"),
+        [
+            ("{claude: [a, a]}", "duplicate: a"),
+            ("{claude: [zzz]}", "not in registry: zzz"),
+            ("{gemini: [a]}", "a is claude, listed under gemini"),
+            ("{claude: [b]}", "no route: b"),
+            ("{nope: [a]}", "unknown family: nope"),
+        ],
+    )
+    def test_bad_list_raises(self, tmp_path: Path, models_yaml: str, message: str) -> None:
+        """A mistake in the run list stops the run instead of silently changing the set."""
+        run = tmp_path / "run.yaml"
+        run.write_text(f"models: {models_yaml}\n")
+        with pytest.raises(ValueError, match=message):
+            load_core(_registry_file(tmp_path), run)
+
+
+def _model(**kw: object) -> Model:
+    base = {
+        "key": "x",
+        "family": "chatgpt",
+        "display_name": "X",
+        "tier": "full",
+        "flagship": True,
+        "release_date": "2026-01-01",
+        "route": "native",
+        "status": "available",
+    }
+    return Model.model_validate(base | kw)
+
+
+class TestThinkingMode:
+    @pytest.mark.parametrize(
+        ("reasoning", "nothink", "expected"),
+        [
+            (False, None, "none"),
+            (None, None, "none"),
+            (True, None, "always"),
+            (True, {"reasoning_effort": "none"}, "off"),
+            (True, {"reasoning_effort": "minimal"}, "off"),
+            (True, {"extra_body": {"thinking": {"type": "disabled"}}}, "off"),
+            (True, {"thinking_config": {"thinking_budget": 0}}, "off"),
+            (True, {"thinking_config": {"thinking_budget": 128}}, "low"),
+            (True, {"reasoning_effort": "low"}, "low"),
+            (True, {"output_config": {"effort": "low"}}, "low"),
+        ],
+    )
+    def test_classifies_minimum_thinking(
+        self, reasoning: bool | None, nothink: dict | None, expected: str
+    ) -> None:
+        """The minimum-thinking setting maps to one of four honest labels."""
+        m = _model(reasoning=reasoning, nothink_params=nothink)
+        assert thinking_mode(m) == expected
+
+    def test_core_set_split(self, registry: list[Model]) -> None:
+        """Core set at minimum thinking, as agreed 2026-11-28: 4 off, 12 low, 1 always."""
+        modes = [thinking_mode(m) for m in load_core(registry)]
+        assert (modes.count("off"), modes.count("low"), modes.count("always")) == (4, 12, 1)
+
+
+class TestJudges:
+    @pytest.fixture
+    def judges(self) -> list[dict]:
+        return yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text())["judges"]
+
+    def test_keys_are_reachable_registry_models(
+        self, judges: list[dict], registry: list[Model]
+    ) -> None:
+        """Every judge is a real, callable registry entry of the family it claims."""
+        by_key = {m.key: m for m in registry}
+        for j in judges:
+            m = by_key[j["model_key"]]
+            assert m.family == j["family"]
+            assert m.route != "none"
+
+    def test_three_judges_outside_every_family(self, judges: list[dict]) -> None:
+        """Two judges plus a tie-breaker, none from the subject's family, for every family."""
+        for f in FAMILIES:
+            assert len([j for j in judges if j["family"] != f.key]) >= 3

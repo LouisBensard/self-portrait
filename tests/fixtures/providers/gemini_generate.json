@@ -1,0 +1,3 @@
+{"candidates": [{"content": {"role": "model", "parts": [{"text": "plan...", "thought": true}, {"text": "172"}]},
+                 "finish_reason": "STOP"}],
+ "usage_metadata": {"prompt_token_count": 15, "candidates_token_count": 2, "thoughts_token_count": 120}}

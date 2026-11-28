@@ -15,18 +15,36 @@ from datetime import UTC, date, datetime
 import numpy as np
 
 from self_portrait.questions import LANGS, QuestionBank, load_questions
-from self_portrait.registry import FAMILIES, FAMILY_BY_KEY, Model, load_registry
+from self_portrait.registry import (
+    FAMILIES,
+    FAMILY_BY_KEY,
+    Model,
+    load_core,
+    load_registry,
+    thinking_mode,
+)
 from self_portrait.stats import bootstrap_ci, brier, closest_to_median, ece
 
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
-SAMPLES_PER_LANG = 15  # 5 variants x 3 samples
-N_VARIANTS = 5
+SAMPLES_PER_LANG = 4  # 2 variants x 2 samples, as in config/run.yaml
+N_VARIANTS = 2
 QUIZ_SECTIONS = ("land_water", "arithmetic", "trivia", "letters")
-QUIZ_ITEMS_PER_SECTION = 50
+QUIZ_ITEMS_PER_SECTION = 12
 EPOCH = date(2023, 1, 1)
-SMALL_TIERS = {"haiku", "mini", "nano", "flash", "flash-lite", "small", "fast"}
+SMALL_TIERS = {
+    "haiku",
+    "mini",
+    "nano",
+    "flash",
+    "flash-lite",
+    "flash-8b",
+    "small",
+    "fast",
+    "efficient",
+    "instant",
+}
 
 # (value in early 2023, value in early 2027) per family, for scale questions.
 SCALE_TRENDS: dict[str, dict[str, tuple[float, float]]] = {
@@ -797,10 +815,10 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
     bank = load_questions()
     now = now or datetime.now(UTC)
     first_release = _first_release(models)
-    with_data = [m for m in models if m.status != "unreachable"]
+    with_data = load_core(models)
     logger.info(
-        f"Mock: {len(models)} registry models, {len(with_data)} with data "
-        f"({len(models) - len(with_data)} skipped as unreachable)"
+        f"Mock: {len(models)} registry models, {len(with_data)} in the core set get data "
+        f"({len(models) - len(with_data)} left out: not in config/run.yaml models)"
     )
     scale_qids = [q.id for q in bank.questions if q.type == "scale"]
 
@@ -831,9 +849,10 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
                         "reasoning",
                     },
                 ),
-                "has_data": m.status != "unreachable",
+                "thinking": thinking_mode(m),
+                "has_data": True,
             }
-            for m in models
+            for m in with_data
         ],
         "questions": _question_json(bank),
         "joke_topics": [t.model_dump() for t in bank.joke_topics],

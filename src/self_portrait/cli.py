@@ -63,9 +63,26 @@ def site_serve(port: int = typer.Option(8000), host: str = typer.Option("127.0.0
 
 
 @app.command()
-def discover() -> None:
-    """List reachable models and write reports/coverage.md."""
-    _not_yet("M1")
+def discover(
+    providers: str = typer.Option("", help="Comma-separated provider names (default: all)."),
+) -> None:
+    """List each provider's models (free list-models calls) and write reports/coverage.md."""
+    import asyncio
+
+    from self_portrait.discover import list_all, render_coverage, save_snapshots, write_coverage
+    from self_portrait.env import load_env
+    from self_portrait.registry import load_registry
+
+    loaded = load_env()
+    console.print(f"Keys loaded from .env: {', '.join(loaded) or 'none'}")
+    names = [p.strip() for p in providers.split(",") if p.strip()] or None
+    listings = asyncio.run(list_all(names))
+    save_snapshots(listings)
+    path = write_coverage(render_coverage(load_registry(), listings))
+    for name, lst in listings.items():
+        status = f"{len(lst.ids)} models" if lst.ok else lst.error
+        console.print(f"  {name:<11} {status}")
+    console.print(f"Wrote {path}")
 
 
 @app.command()

@@ -685,6 +685,13 @@ function renderJokes() {
 }
 
 // ------------------------------------------------------------------ 11. methods
+const THINKING = {
+  none: "never thinks",
+  off: "switched off",
+  low: "low (can't switch off)",
+  always: "always on (can't reduce)",
+};
+
 export function renderMethods() {
   const M = R.methods;
   const el = document.getElementById("methods-body");
@@ -697,7 +704,7 @@ export function renderMethods() {
   const mRows = allModels()
     .map(
       (m) =>
-        `<tr class="${m.has_data ? "" : "muted"}"><td>${modelLabel(m)}</td><td>${esc(m.tier)}${m.flagship ? " ★" : ""}</td><td>${m.release_date}${m.release_date_verified ? "" : " <span class=\"unverified\">unverified</span>"}</td><td>${esc(m.route)}</td><td>${esc(m.status)}</td></tr>`,
+        `<tr class="${m.has_data ? "" : "muted"}"><td>${modelLabel(m)}</td><td>${esc(m.tier)}${m.flagship ? " ★" : ""}</td><td>${m.release_date}${m.release_date_verified ? "" : " <span class=\"unverified\">unverified</span>"}</td><td>${esc(THINKING[m.thinking] ?? "—")}</td><td>${esc(m.route)}</td><td>${esc(m.status)}</td></tr>`,
     )
     .join("");
   const unreachable = allModels().filter((m) => !m.has_data);
@@ -705,7 +712,7 @@ export function renderMethods() {
     <div class="caveat"><b>Read this first.</b> ${M.caveats.map(esc).join(" ")}</div>
     <h3>Numbers</h3>
     <div class="stat-grid wide">
-      ${tipRow("Samples per model, question and language", `${M.sample_sizes.scale_per_model_lang} (${M.sample_sizes.variants} paraphrases × 3)`)}
+      ${tipRow("Samples per model, question and language", `${M.sample_sizes.scale_per_model_lang} (${M.sample_sizes.variants} paraphrases × ${M.sample_sizes.scale_per_model_lang / M.sample_sizes.variants} samples)`)}
       ${tipRow("Jokes per model and language", M.sample_sizes.jokes_per_model_lang)}
       ${tipRow("Quiz items", M.sample_sizes.quiz_items)}
       ${tipRow("Judges", M.judges.map((j) => `${esc(j.key)} (${esc(family(j.family)?.name ?? j.family)})`).join(", ") || "—")}
@@ -721,8 +728,8 @@ export function renderMethods() {
     <h3>Exact prompts</h3>
     <div class="table-wrap"><table class="data"><thead><tr><th>Question</th><th>English</th><th>French</th></tr></thead><tbody>${qRows}</tbody></table></div>
     <h3>Models</h3>
-    <p>${unreachable.length ? `Unreachable: ${unreachable.map((m) => esc(m.display_name)).join(", ")}.` : "All listed models were reached."} ★ = flagship (drawn on the family line).</p>
-    <div class="table-wrap"><table class="data"><thead><tr><th>Model</th><th>Tier</th><th>Released</th><th>Route</th><th>Status</th></tr></thead><tbody>${mRows}</tbody></table></div>`;
+    <p>${unreachable.length ? `Unreachable: ${unreachable.map((m) => esc(m.display_name)).join(", ")}.` : "All listed models were reached."} ★ = flagship (drawn on the family line). Every model ran with thinking as low as its API allows; the Thinking column says what that was.</p>
+    <div class="table-wrap"><table class="data"><thead><tr><th>Model</th><th>Tier</th><th>Released</th><th>Thinking</th><th>Route</th><th>Status</th></tr></thead><tbody>${mRows}</tbody></table></div>`;
 }
 
 export function renderLegend() {
