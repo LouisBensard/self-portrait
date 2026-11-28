@@ -125,6 +125,11 @@ CAVEATS = [
     "Retired models are reached through fallbacks where possible; some are unreachable.",
     "Scores come from judge models of other families and inherit their biases.",
 ]
+SAME_FAMILY_CAVEAT = (
+    "Scale answers and jokes are scored by Claude models (Haiku 5.5 and Haiku 4.5), so Claude "
+    "is judging Claude and may favour answers that sound like its own. The judges also score "
+    "their own answers. Jokes are judged blind, with assistant names removed."
+)
 
 
 def _rng(seed: int, *parts: object) -> np.random.Generator:
@@ -586,6 +591,7 @@ def analyze(
     judges_cfg: list[dict],
     sample_sizes: dict,
     now: datetime | None = None,
+    same_family_judging: bool = False,
 ) -> dict:
     now = now or datetime.now(UTC)
     all_calls = store.calls()
@@ -685,7 +691,8 @@ def analyze(
         "agreement": agreement(store),
         "sample_sizes": sample_sizes,
         "self_knowledge_scaling": "self_knowledge_gap_scaled = clamp(gap_pp / 20, -2, 2)",
-        "caveats": CAVEATS,
+        "caveats": CAVEATS[:-1] + [SAME_FAMILY_CAVEAT] if same_family_judging else CAVEATS,
+        "same_family_judging": same_family_judging,
     }
     return results
 

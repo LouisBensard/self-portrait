@@ -170,7 +170,12 @@ class TestJudges:
             assert m.family == j["family"]
             assert m.route != "none"
 
-    def test_three_judges_outside_every_family(self, judges: list[dict]) -> None:
-        """Two judges plus a tie-breaker, none from the subject's family, for every family."""
-        for f in FAMILIES:
-            assert len([j for j in judges if j["family"] != f.key]) >= 3
+    def test_pool_can_judge_every_family(self, judges: list[dict]) -> None:
+        """Cross-family: 2 judges plus a tie-breaker outside every family. Same-family
+        (Claude-only run): at least 2 distinct judge models."""
+        cfg = yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text())
+        if cfg.get("allow_same_family"):
+            assert len({j["model_key"] for j in judges}) >= 2
+        else:
+            for f in FAMILIES:
+                assert len([j for j in judges if j["family"] != f.key]) >= 3

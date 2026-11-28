@@ -1,10 +1,19 @@
-# Judge pool: cheap current models from 4 different families (decided 2026-11-28, to keep cost low;
-# the spec asked for 3 strong models). Four families means a third judge from a family other than
-# the subject's always exists for disagreements. Judges run at minimum thinking too.
-# Each answer is scored by 2 judges whose family differs from the subject's.
+# Judge pool. Each answer is scored by 2 judges; on a scale disagreement of 2+ points a third
+# judge (when the pool has one) breaks the tie, else the two scores are averaged.
+#
+# Claude-only run (decided 2026-11-28): the judges are Claude models, so Claude scores Claude.
+# allow_same_family turns off the "no family judges itself" rule, and the site says so.
+# Two different Haiku models are used so inter-judge agreement can still be measured.
+allow_same_family: true
 judges:
   - {model_key: claude-haiku-5-5, family: claude}
-  - {model_key: gpt-6-luna, family: chatgpt}
-  - {model_key: gemini-3-8-flash, family: gemini}
-  - {model_key: deepseek-v4-1-flash-1017, family: deepseek}
+  - {model_key: claude-haiku-4-5, family: claude}
 disagreement_threshold: 2   # scale items: add a third judge when |a - b| >= this
+#
+# Parked cross-family pool (needs keys for those providers, or OpenRouter):
+#   allow_same_family: false
+#   judges:
+#     - {model_key: claude-haiku-5-5, family: claude}
+#     - {model_key: gpt-6-luna, family: chatgpt}
+#     - {model_key: gemini-3-8-flash, family: gemini}
+#     - {model_key: deepseek-v4-1-flash-1017, family: deepseek}

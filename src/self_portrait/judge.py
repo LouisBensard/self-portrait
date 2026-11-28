@@ -103,10 +103,18 @@ class JudgeTask:
         return hashlib.sha256(self.prompt.encode("utf-8")).hexdigest()[:16]
 
 
-def load_judges(path: Path | None = None) -> list[Judge]:
+def load_judge_config(path: Path | None = None) -> dict[str, Any]:
     path = path or CONFIG_DIR / "judges.yaml"
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def load_judges(path: Path | None = None) -> list[Judge]:
+    raw = load_judge_config(path)
     return [Judge(j["model_key"], j["family"]) for j in raw.get("judges") or []]
+
+
+def same_family_allowed(path: Path | None = None) -> bool:
+    return bool(load_judge_config(path).get("allow_same_family", False))
 
 
 def blind(text: str) -> str:
@@ -232,7 +240,9 @@ class JudgeRunner:
         budget_usd: float,
         is_available: Callable[[Model], bool],
         provider_factory: Callable[[str], Provider] | None = None,
+        allow_same_family: bool = False,
     ) -> None:
+        self.allow_same_family = allow_same_family
         self.store, self.settings, self.registry, self.prices = store, settings, registry, prices
         self.budget = budget_usd
         self._factory = provider_factory or (lambda n: PROVIDERS[n](limits=settings.limits(n)))
@@ -246,6 +256,8 @@ class JudgeRunner:
         self.unavailable = [j.model_key for j in judges if j not in self.available]
 
     def eligible(self, subject_family: str) -> list[Judge]:
+        if self.allow_same_family:
+            return list(self.available)
         return [j for j in self.available if j.family != subject_family]
 
     async def run(self, tasks: list[JudgeTask]) -> JudgeReport:

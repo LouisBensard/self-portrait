@@ -763,7 +763,7 @@ export function renderMethods() {
     </div>
     ${M.agreement.note ? `<p class="muted small">${esc(M.agreement.note)}</p>` : ""}
     <p>Self-knowledge on the main chart: <code>${esc(M.self_knowledge_scaling)}</code>. A gap of +20 points (predicting 80% and scoring 60%) plots at +1.</p>
-    <p>Every model is called through its raw API with no system prompt, one fresh single-turn conversation per call. No model family is ever scored by a judge from its own family. Refusals are recorded as outcomes and never re-prompted.</p>
+    <p>Every model is called through its raw API with no system prompt, one fresh single-turn conversation per call. ${M.same_family_judging ? "Judges are Claude models scoring Claude (see the caveat above)." : "No model family is ever scored by a judge from its own family."} Refusals are recorded as outcomes and never re-prompted.</p>
     <h3>Exact prompts</h3>
     <div class="table-wrap"><table class="data"><thead><tr><th>Question</th><th>English</th><th>French</th></tr></thead><tbody>${qRows}</tbody></table></div>
     <h3>Models</h3>

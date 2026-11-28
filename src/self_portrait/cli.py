@@ -307,7 +307,13 @@ def judge(
     import asyncio
 
     from self_portrait.env import load_env
-    from self_portrait.judge import JudgeRunner, build_tasks, judge_is_available, load_judges
+    from self_portrait.judge import (
+        JudgeRunner,
+        build_tasks,
+        judge_is_available,
+        load_judges,
+        same_family_allowed,
+    )
     from self_portrait.questions import load_questions
     from self_portrait.registry import load_registry
     from self_portrait.settings import load_prices, load_settings
@@ -318,7 +324,14 @@ def judge(
     store = Store()
     tasks = build_tasks(store, load_questions(), registry)
     runner = JudgeRunner(
-        store, load_settings(), registry, load_prices(), load_judges(), budget, judge_is_available
+        store,
+        load_settings(),
+        registry,
+        load_prices(),
+        load_judges(),
+        budget,
+        judge_is_available,
+        allow_same_family=same_family_allowed(),
     )
     by_task: dict[str, int] = {}
     for t in tasks:
@@ -386,6 +399,11 @@ def analyze(out: Path = typer.Option(RESULTS_PATH, help="Where to write results.
             "jokes_per_model_lang": len(bank.joke_topics),
             "quiz_items": len(quiz["items"]) if quiz else 0,
         },
+        same_family_judging=bool(
+            (yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text()) or {}).get(
+                "allow_same_family"
+            )
+        ),
     )
     store.close()
     out.parent.mkdir(parents=True, exist_ok=True)

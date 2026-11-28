@@ -34,7 +34,7 @@ Draft. Filled in as milestones land; the site's Methods section is generated fro
 ## Scoring
 
 - Deterministic parsing first; judge models only when parsing fails.
-- Judges are cheap current models from four families: Claude Haiku 5.5, GPT-6 Luna, Gemini 3.8 Flash and DeepSeek V4.1 Flash (`config/judges.yaml`). The original plan was 3 strong models; cheaper judges were chosen to keep cost down. Inter-judge agreement is reported so their reliability is visible.
+- **Judges (Claude-only run):** Claude Haiku 5.5 and Claude Haiku 4.5 score every scale answer and every joke (decided 2026-11-28). This breaks the original rule that no family judges itself, so the scores may favour answers that sound like Claude's, and the two Haikus also score their own answers. Jokes are judged blind (assistant and maker names removed). With two judges and no third, a scale disagreement of 2+ points is averaged; inter-judge agreement is reported. The cross-family pool (Haiku 5.5, GPT-6 Luna, Gemini 3.8 Flash, DeepSeek V4.1 Flash) is parked in `config/judges.yaml`.
 - Each answer is scored by the 2 judges whose family differs from the subject's; a third judge breaks scale disagreements of 2+ points (median).
 
 ## Self-knowledge on the main chart

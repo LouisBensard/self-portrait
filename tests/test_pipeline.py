@@ -9,12 +9,19 @@ from fakes import ScriptedProvider
 from test_mock import TOP_LEVEL
 
 from self_portrait.analyze import analyze
-from self_portrait.judge import JudgeRunner, build_tasks, load_judges, validate
+from self_portrait.judge import Judge, JudgeRunner, build_tasks, load_judges, validate
 from self_portrait.plan import call_params, plan_calls
 from self_portrait.questions import QuestionBank
 from self_portrait.registry import Model, thinking_mode
 from self_portrait.runner import Runner
 
+# A cross-family pool, fixed here so these tests don't depend on the current judges.yaml.
+CROSS_FAMILY = [
+    Judge("claude-haiku-5-5", "claude"),
+    Judge("gpt-6-luna", "chatgpt"),
+    Judge("gemini-3-8-flash", "gemini"),
+    Judge("deepseek-v4-1-flash-1017", "deepseek"),
+]
 SIZES = {"scale_per_model_lang": 4, "variants": 2, "jokes_per_model_lang": 10, "quiz_items": 24}
 
 
@@ -34,7 +41,7 @@ def _judge(store, bank, settings, registry, prices):
         settings,
         _by_key(registry),
         prices,
-        load_judges(),
+        CROSS_FAMILY,
         100.0,
         lambda m: True,
         lambda _: ScriptedProvider(),
@@ -160,7 +167,7 @@ class TestJudging:
             settings,
             _by_key(registry),
             prices,
-            load_judges(),
+            CROSS_FAMILY,
             100.0,
             lambda m: m.family == "claude",
             lambda _: ScriptedProvider(),
@@ -168,6 +175,27 @@ class TestJudging:
         report = asyncio.run(runner.run(build_tasks(store, bank, _by_key(registry))))
         assert report.no_judge == report.tasks > 0
         assert store.judgments() == []
+
+    def test_same_family_when_allowed(
+        self, store, settings, registry, prices, claude_core, bank, quiz
+    ) -> None:
+        """With allow_same_family, Claude judges can score Claude answers (Claude-only run)."""
+        specs = plan_calls(claude_core[:1], bank, quiz, settings, {"question"})
+        _run(store, settings, registry, prices, specs)
+        runner = JudgeRunner(
+            store,
+            settings,
+            _by_key(registry),
+            prices,
+            load_judges(),
+            100.0,
+            lambda m: m.family == "claude",
+            lambda _: ScriptedProvider(),
+            allow_same_family=True,
+        )
+        report = asyncio.run(runner.run(build_tasks(store, bank, _by_key(registry))))
+        assert report.no_judge == 0
+        assert {r["judge_key"] for r in store.judgments()} <= {j.model_key for j in load_judges()}
 
     @pytest.mark.parametrize(
         ("task", "text", "ok"),

@@ -65,7 +65,7 @@ tests/        pytest
 ## Ground rules
 
 - No system prompt; one fresh single-turn call per sample; exact payloads stored.
-- No model family is ever judged by its own family.
+- Judges: by default no model family is judged by its own family. The current Claude-only run is the exception: Claude Haiku 5.5 and 4.5 judge Claude (`allow_same_family` in `config/judges.yaml`), and the site says so.
 - Refusals are outcomes, never re-prompted.
 - Every paid command supports `--dry-run` and `--budget`.
 - These are self-reports shaped by training and prompting, not evidence about inner states.
