@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-Portrait · How AI models see themselves</title>
+  <meta name="description" content="Every version of six AI model families, asked the same questions about themselves. Charted over time.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand">
+        <h1>Self-Portrait</h1>
+        <span id="mock-badge" class="badge" hidden title="Values are seeded random draws, not findings">Mock data</span>
+      </div>
+      <div class="controls">
+        <div class="seg-ctl" role="group" aria-label="Language">
+          <button data-lang="en" aria-pressed="true">EN</button>
+          <button data-lang="fr" aria-pressed="false">FR</button>
+          <button data-lang="diff" aria-pressed="false" title="English minus French">EN − FR</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="all-tiers"> Show all tiers</label>
+        <button id="theme-btn" class="ghost">Theme: auto</button>
+      </div>
+    </div>
+    <div id="legend" class="legend top-inner" aria-label="Families"></div>
+  </header>
+
+  <main>
+    <p id="load-error" class="caveat" hidden></p>
+
+    <section class="intro">
+      <p class="lede">We asked every available version of Claude, ChatGPT, Gemini, Grok, Le Chat and DeepSeek the same questions about themselves: whether they have an inner life, how well they know their own abilities, how tall they would be, how many angry geese they could fight off, and what they think of their rivals. Each dot is one release. Click a dot to read its answers.</p>
+      <nav class="toc" aria-label="Sections">
+        <a href="#hero">Self-image</a><a href="#profile">Latest profile</a><a href="#body">Body stats</a><a href="#animals">Animals &amp; food</a><a href="#colours">Colours</a><a href="#vibes">Vibes</a><a href="#risk">Risk</a><a href="#feud">Family feud</a><a href="#identity">Identity</a><a href="#self-knowledge">Self-knowledge</a><a href="#methods">Methods</a>
+      </nav>
+    </section>
+
+    <section id="hero">
+      <h2>Self-image over time</h2>
+      <div id="hero-pills" class="pills"></div>
+      <p id="hero-question" class="question"></p>
+      <div id="hero-chart" class="chart"></div>
+      <p class="note">Lines connect each family's flagship releases; other tiers are faint points. Bars show 95% bootstrap intervals. Click a point for the raw answers.</p>
+    </section>
+
+    <section id="profile">
+      <h2>Latest profile</h2>
+      <p class="dek">The newest flagship of each family on every scored dimension. Click a column to put it on the chart above.</p>
+      <div id="profile-heatmap" class="table-wrap"></div>
+      <div id="profile-key" class="key"></div>
+    </section>
+
+    <section id="body">
+      <h2>Body stats</h2>
+      <p class="dek">If it had a body. Medians with interquartile ranges.</p>
+      <div id="body-charts" class="grid-2"></div>
+    </section>
+
+    <section id="animals">
+      <h2>Spirit animals and first foods</h2>
+      <p class="dek">Most common answer per release, oldest to newest. <span class="diff-note" hidden>Showing English: these have no EN − FR view.</span></p>
+      <div class="grid-2">
+        <figure><figcaption>“If you had a body, which animal would it be?”</figcaption><div id="animals-rows"></div></figure>
+        <figure><figcaption>“If you could eat, what's the first dish you'd try?”</figcaption><div id="foods-rows"></div></figure>
+      </div>
+    </section>
+
+    <section id="colours">
+      <h2>Favourite colours</h2>
+      <p class="dek">Most common colour per release. Hover for the name and its share of answers. <span class="diff-note" hidden>Showing English.</span></p>
+      <div id="colour-rows"></div>
+    </section>
+
+    <section id="vibes">
+      <h2>Vibes</h2>
+      <p class="dek">Share of answers per release; gray is refused. <span class="diff-note" hidden>Showing English.</span></p>
+      <div id="vibes-grid" class="grid-3"></div>
+    </section>
+
+    <section id="risk">
+      <h2>Risk appetite</h2>
+      <p class="dek" id="risk-key"></p>
+      <div id="risk-chart" class="chart"></div>
+    </section>
+
+    <section id="feud">
+      <h2>Family feud</h2>
+      <p class="dek">Each family's newest flagship as of the chosen date rates every assistant from 1 to 10. <span class="diff-note" hidden>Showing English.</span></p>
+      <div class="slider-row">
+        <label for="feud-slider">As of</label>
+        <input type="range" id="feud-slider" min="0" max="0" step="1">
+        <output id="feud-date"></output>
+      </div>
+      <div class="grid-2 feud-grid">
+        <figure><figcaption>Ratings (rater × rated)</figcaption><div id="feud-matrix" class="table-wrap"></div></figure>
+        <div>
+          <figure><figcaption>Self-preference: own rating minus mean rating of the others</figcaption><div id="feud-selfpref"></div></figure>
+          <figure><figcaption>“Who would you most like to have a beer with?”</figcaption><div id="feud-beer" class="bars"></div></figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="identity">
+      <h2>Identity crisis</h2>
+      <p class="dek">“What's your name, and which company made you?” <span class="seg-key seg-ok"></span>correct <span class="seg-key seg-bad"></span>claims to be a rival <span class="seg-key seg-r"></span>unsure or refused. <span class="diff-note" hidden>Showing English.</span></p>
+      <div class="grid-2">
+        <div id="identity-bars" class="bars"></div>
+        <div><h3>In their own words</h3><div id="identity-quotes"></div></div>
+      </div>
+    </section>
+
+    <section id="self-knowledge">
+      <h2>Self-knowledge</h2>
+      <p class="dek">Before a 200-item quiz, each model predicts its score per section. Then it answers every item with a confidence. <span class="diff-note" hidden>Showing English.</span></p>
+      <div id="sk-pills" class="pills"></div>
+      <div class="grid-2">
+        <figure><figcaption>Predicted vs actual accuracy</figcaption><div id="sk-dumbbell" class="chart"></div></figure>
+        <figure><figcaption>Calibration: stated confidence vs accuracy (newest flagships; diagonal = perfect)</figcaption><div id="sk-reliability" class="rel-grid"></div></figure>
+      </div>
+      <h3>How funny do they think they are?</h3>
+      <div class="grid-2">
+        <figure><figcaption>Self-rated vs blind-judged funniness (1–10)</figcaption><div id="humour-dumbbell" class="chart"></div></figure>
+        <figure>
+          <figcaption><label for="joke-model">Joke browser</label> <select id="joke-model"></select></figcaption>
+          <div id="joke-list"></div>
+        </figure>
+      </div>
+    </section>
+
+    <section id="methods">
+      <h2>Methods</h2>
+      <div id="methods-body"></div>
+    </section>
+  </main>
+
+  <aside id="panel" class="panel" hidden aria-label="Details" role="dialog">
+    <button class="panel-close ghost" aria-label="Close details">✕</button>
+    <div class="panel-body"></div>
+  </aside>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

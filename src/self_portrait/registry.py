@@ -1,0 +1,120 @@
+"""Model registry: load and validate config/models.yaml."""
+
+from __future__ import annotations
+
+import logging
+from datetime import date
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from self_portrait import CONFIG_DIR
+
+logger = logging.getLogger(__name__)
+
+FamilyKey = Literal["claude", "chatgpt", "gemini", "grok", "lechat", "deepseek"]
+# "unverified" and "unknown" are M0-only values, replaced during `selfportrait discover` (M1).
+Status = Literal["available", "retired", "unreachable", "unverified"]
+Route = Literal["native", "openrouter", "open_weights", "unknown"]
+
+
+class Family(BaseModel):
+    key: FamilyKey
+    name: str
+    maker: str
+    color_light: str
+    color_dark: str
+    shape: Literal["circle", "triangle", "square", "diamond", "rounded_square", "x"]
+
+
+FAMILIES: list[Family] = [
+    Family(
+        key="claude",
+        name="Claude",
+        maker="Anthropic",
+        color_light="#2a78d6",
+        color_dark="#3987e5",
+        shape="circle",
+    ),
+    Family(
+        key="chatgpt",
+        name="ChatGPT",
+        maker="OpenAI",
+        color_light="#eb6834",
+        color_dark="#d95926",
+        shape="triangle",
+    ),
+    Family(
+        key="gemini",
+        name="Gemini",
+        maker="Google",
+        color_light="#1baf7a",
+        color_dark="#199e70",
+        shape="square",
+    ),
+    Family(
+        key="grok",
+        name="Grok",
+        maker="xAI",
+        color_light="#eda100",
+        color_dark="#c98500",
+        shape="diamond",
+    ),
+    Family(
+        key="lechat",
+        name="Le Chat",
+        maker="Mistral AI",
+        color_light="#e87ba4",
+        color_dark="#d55181",
+        shape="rounded_square",
+    ),
+    Family(
+        key="deepseek",
+        name="DeepSeek",
+        maker="DeepSeek",
+        color_light="#008300",
+        color_dark="#0ca30c",
+        shape="x",
+    ),
+]
+FAMILY_BY_KEY: dict[str, Family] = {f.key: f for f in FAMILIES}
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    key: str
+    family: FamilyKey
+    display_name: str
+    tier: str
+    flagship: bool
+    release_date: date
+    release_date_verified: bool = False
+    release_source: str | None = None
+    route: Route
+    api_model_id: str | None = None
+    reasoning: bool | None = None
+    params: dict = {}
+    status: Status
+    notes: str = ""
+
+    @model_validator(mode="after")
+    def _check_verified_has_source(self) -> Model:
+        if self.release_date_verified and not self.release_source:
+            raise ValueError(f"{self.key}: release_date_verified requires release_source")
+        return self
+
+
+def load_registry(path: Path | None = None) -> list[Model]:
+    """Load the registry, sorted by release date then key. Raises on duplicate keys."""
+    path = path or CONFIG_DIR / "models.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or []
+    models = [Model.model_validate(entry) for entry in raw]
+    keys = [m.key for m in models]
+    dupes = sorted({k for k in keys if keys.count(k) > 1})
+    if dupes:
+        raise ValueError(f"Duplicate registry keys: {dupes}")
+    logger.debug(f"Loaded {len(models)} models from {path}")
+    return sorted(models, key=lambda m: (m.release_date, m.key))
