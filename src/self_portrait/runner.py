@@ -71,6 +71,7 @@ class Runner:
         self._providers: dict[str, Provider] = {}
         self._reserved = 0.0
         self._lock = asyncio.Lock()
+        self._slots: dict[str, asyncio.Semaphore] = {}
         self._fails: Counter = Counter()
         self._oks: Counter = Counter()
 
@@ -91,6 +92,15 @@ class Runner:
         return report
 
     async def _one(self, spec: CallSpec, report: RunReport) -> None:
+        # Hold a provider slot before reserving budget, so only calls that are actually
+        # starting reserve their worst case (not every queued call at once).
+        name = route(self.models[spec.model_key])[0]
+        if name not in self._slots:
+            self._slots[name] = asyncio.Semaphore(self.settings.limits(name).concurrency)
+        async with self._slots[name]:
+            await self._one_started(spec, report)
+
+    async def _one_started(self, spec: CallSpec, report: RunReport) -> None:
         m = self.models[spec.model_key]
         price = self.prices[spec.model_key]
         if self._fails[m.key] >= GIVE_UP_AFTER and self._oks[m.key] == 0:

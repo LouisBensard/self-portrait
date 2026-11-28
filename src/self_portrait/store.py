@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS judgments (
   error TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS superseded_calls AS
+  SELECT *, '' AS reason, '' AS superseded_at FROM calls WHERE 0;
 CREATE INDEX IF NOT EXISTS calls_model ON calls(model_key, kind);
 CREATE INDEX IF NOT EXISTS judgments_call ON judgments(call_id);
 """
@@ -127,6 +129,17 @@ class Store:
 
     def done_ids(self) -> set[str]:
         return {r[0] for r in self.db.execute("SELECT id FROM calls WHERE error IS NULL")}
+
+    def supersede(self, where: str, args: tuple, reason: str) -> int:
+        """Move matching calls to superseded_calls (kept, never deleted) so a rerun asks again."""
+        rows = self.db.execute(f"SELECT id FROM calls WHERE {where}", args).fetchall()
+        self.db.execute(
+            f"INSERT INTO superseded_calls SELECT *, ?, ? FROM calls WHERE {where}",
+            (reason, now_iso(), *args),
+        )
+        self.db.execute(f"DELETE FROM calls WHERE {where}", args)
+        self.db.commit()
+        return len(rows)
 
     def save_call(self, row: dict[str, Any]) -> None:
         self._upsert("calls", CALL_COLUMNS, row)

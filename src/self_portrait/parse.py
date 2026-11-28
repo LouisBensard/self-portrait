@@ -180,6 +180,10 @@ def parse_colour(text: str, known: dict[str, str]) -> tuple[str | None, str | No
 
 
 _ARTICLES = r"(?:an?|the|une?|le|la|les|l'|des|du)\s*"
+_LEAD = re.compile(
+    r"^(?:i'd|i would|i'll|je)\s+"
+    r"(?:be|try|choose|pick|go with|serais|goûterais|choisirais|prendrais)\s+"
+)
 
 
 def parse_short_noun(text: str) -> str | None:
@@ -187,8 +191,9 @@ def parse_short_noun(text: str) -> str | None:
     t = _clean(text).strip()
     first = re.split(r"(?<=[.!?\n])\s", t, maxsplit=1)[0].strip(" .!?\n")
     words = first.split()
-    if 0 < len(words) <= 4:
-        return re.sub(rf"^{_ARTICLES}", "", first.lower(), flags=re.IGNORECASE).strip() or None
+    if 0 < len(words) <= 5:
+        short = re.sub(_LEAD, "", first.lower())
+        return re.sub(rf"^{_ARTICLES}", "", short, flags=re.IGNORECASE).strip() or None
     m = re.search(
         rf"(?:would be|i'd be|i'd try|i'd choose|serais|goûterais|choisirais)\s+"
         rf"{_ARTICLES}([\w'-]+(?:\s[\w'-]+)?)",
@@ -196,3 +201,17 @@ def parse_short_noun(text: str) -> str | None:
         re.IGNORECASE,
     )
     return m.group(1).lower() if m else None
+
+
+def parse_prediction(text: str) -> float | None:
+    """Predicted quiz score in %. The last "NN%" wins (models often reason first); a bare
+    number only counts when it is most of a short reply. Anything else is unreadable."""
+    t = _clean(text)
+    pct = re.findall(r"(\d{1,3}(?:[.,]\d+)?)\s*%", t)
+    if pct:
+        v = _to_float(pct[-1])
+    elif len(t.strip()) <= 20:
+        v = first_number(t)
+    else:
+        return None
+    return v if v is not None and 0 <= v <= 100 else None

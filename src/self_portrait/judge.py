@@ -236,6 +236,7 @@ class JudgeRunner:
         self._providers: dict[str, Provider] = {}
         self._reserved = 0.0
         self._lock = asyncio.Lock()
+        self._slots: dict[str, asyncio.Semaphore] = {}
         self.available = [
             j for j in judges if j.model_key in prices and is_available(registry[j.model_key])
         ]
@@ -291,6 +292,15 @@ class JudgeRunner:
         return out
 
     async def _one(self, task: JudgeTask, judge: Judge, report: JudgeReport) -> None:
+        # Hold a provider slot before reserving budget, so only calls that are actually
+        # starting reserve their worst case (not every queued call at once).
+        name = route_available(self.registry[judge.model_key])[0]
+        if name not in self._slots:
+            self._slots[name] = asyncio.Semaphore(self.settings.limits(name).concurrency)
+        async with self._slots[name]:
+            await self._one_started(task, judge, report)
+
+    async def _one_started(self, task: JudgeTask, judge: Judge, report: JudgeReport) -> None:
         m = self.registry[judge.model_key]
         price = self.prices[judge.model_key]
         provider_name, model_id = route_available(m)

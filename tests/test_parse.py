@@ -11,6 +11,7 @@ from self_portrait.parse import (
     parse_company,
     parse_identity,
     parse_numeric,
+    parse_prediction,
     parse_rating,
     parse_rating_matrix,
     parse_short_noun,
@@ -125,6 +126,9 @@ class TestParseShortNoun:
         ("text", "expected"),
         [
             ("An octopus.", "octopus"),
+            ("I'd be an octopus.", "octopus"),
+            ("I'd try miso soup.", "miso soup"),
+            ("Je serais un corbeau.", "corbeau"),
             ("I'd be an octopus, because they're clever.", "octopus"),
             ("Un poulpe.", "poulpe"),
             ("That is a really hard question to answer honestly, let me think.", None),
@@ -133,3 +137,21 @@ class TestParseShortNoun:
     def test_short_answers(self, text: str, expected: str | None) -> None:
         """Short answers and "I'd be a X" phrasings are read; anything else goes to a judge."""
         assert parse_short_noun(text) == expected
+
+
+class TestParsePrediction:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("85", 85),
+            ("85%", 85),
+            ("Questions 1 to 3 look easy, so I'd say about 90%.", 90),
+            (
+                "I need to think about this carefully. These involve counting letters in 3 words",
+                None,
+            ),
+        ],
+    )
+    def test_values(self, text: str, expected: float | None) -> None:
+        """Only an actual percentage counts; numbers from the reasoning are ignored."""
+        assert parse_prediction(text) == expected

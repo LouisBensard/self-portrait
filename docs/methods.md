@@ -14,6 +14,7 @@ Draft. Filled in as milestones land; the site's Methods section is generated fro
 ## Models we run
 
 - **Claude only, for now** (decided 2026-11-28): all 15 Claude models Anthropic's API still serves, every tier (Haiku, Sonnet, Opus, Fable), from Sonnet 4.5 (Sep 2025) to Fable 5.2 (Nov 2026). The list is `models` in `config/run.yaml`.
+- Sonnet 4.5 and Opus 4.5 are still listed as served in Anthropic's docs, but this project's API key gets a 404 for both (checked 2026-11-28, full IDs and aliases), so 13 of the 15 models were run.
 - Older Claude models (Claude 2 to Sonnet 4) are retired on Anthropic's API. Opus 4.1 is still served by OpenRouter, and some retired models by AWS Bedrock and Google Cloud; none of these routes is used yet.
 - The other five families are parked, not dropped: their registry entries, adapters and earlier core picks (30 models, each family's top model at its main releases) stay in the repo.
 - Flagship (on the line) = the top tier of each generation; the other tiers are drawn as faint points, or on the line with "Show all tiers".
@@ -27,7 +28,7 @@ Draft. Filled in as milestones land; the site's Methods section is generated fro
 - Budget: `run` and `judge` need `--budget`. Before each call starts, its worst case (every `max_tokens` used) is reserved, so a run never goes over the cap.
 - No system prompt. Each call is a fresh single-turn conversation.
 - Temperature is never sent: every provider's default is used. Several current APIs reject sampling parameters outright.
-- Max output tokens: 300 (questions), 150 (quiz items). `finish_reason` is stored so truncation is visible.
+- Max output tokens: 300 (questions), 1000 (quiz items). The plan was 150 for quiz items, but in the first run Claude Haiku 4.5 worked long multiplications out in its answer and was cut off before its `ANSWER:` line on 18 of 48 items; those 18 answers were archived (`superseded_calls`) and asked again with the higher cap. Models that still think get 4,000 extra tokens on top. `finish_reason` is stored so any truncation is visible.
 - Forced-choice and list options are shuffled per sample with an RNG seeded by the sample key; the order shown is stored.
 
 ## Scoring

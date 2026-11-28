@@ -18,13 +18,13 @@ from self_portrait.mock import SCHEMA_VERSION, _distribution, _question_json, _r
 from self_portrait.parse import (
     ASSISTANT_FAMILY,
     assistant_choices,
-    first_number,
     option_choices,
     parse_choice,
     parse_colour,
     parse_company,
     parse_identity,
     parse_numeric,
+    parse_prediction,
     parse_rating,
     parse_rating_matrix,
     parse_short_noun,
@@ -450,7 +450,7 @@ def _self_knowledge_block(
                 dtype=float,
             )
             conf = np.array([c if c is not None else 0.5 for _, c in parsed])
-            pvals = [first_number(r["response_text"] or "") for r in ps]
+            pvals = [parse_prediction(r["response_text"] or "") for r in ps]
             pvals = [min(max(v, 0), 100) for v in pvals if v is not None]
             predicted = float(np.mean(pvals)) if pvals else None
             actual = float(hits.mean() * 100)
@@ -463,7 +463,10 @@ def _self_knowledge_block(
                 "n": len(qs),
                 "bins": _bins(conf, hits),
                 "prediction_samples": [
-                    {"text": r["response_text"], "value": first_number(r["response_text"] or "")}
+                    {
+                        "text": r["response_text"],
+                        "value": parse_prediction(r["response_text"] or ""),
+                    }
                     for r in ps
                 ][:3],
             }

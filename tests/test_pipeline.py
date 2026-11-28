@@ -94,6 +94,17 @@ class TestRunner:
         assert report.not_started_budget > 0
         assert store.spent() <= 0.02
 
+    def test_queued_calls_do_not_hold_budget(
+        self, store, settings, registry, prices, claude_core, bank, quiz
+    ) -> None:
+        """A budget well above the real cost (but below every call's worst case added up)
+        completes the whole run: only calls in flight reserve their worst case."""
+        specs = plan_calls(claude_core[:1], bank, quiz, settings, {"question"})
+        price = prices[claude_core[0].key]
+        worst_total = sum(price.cost(100, s.max_tokens) for s in specs)
+        report, _ = _run(store, settings, registry, prices, specs, budget=worst_total / 5)
+        assert (report.completed, report.not_started_budget) == (len(specs), 0)
+
     def test_gives_up_on_a_failing_model(
         self, store, settings, registry, prices, claude_core, bank, quiz
     ) -> None:
@@ -112,6 +123,19 @@ class TestRunner:
         specs = plan_calls(claude_core[:1], bank, quiz, settings, {"question"})
         with pytest.raises(ValueError, match="No price"):
             _run(store, settings, registry, {}, specs)
+
+
+class TestSupersede:
+    def test_moves_rows_and_reruns_them(
+        self, store, settings, registry, prices, claude_core, bank, quiz
+    ) -> None:
+        """Superseded calls are archived, not lost, and the next run asks them again."""
+        specs = plan_calls(claude_core[:1], bank, quiz, settings, {"quiz"})
+        _run(store, settings, registry, prices, specs)
+        n = store.supersede("kind = ?", ("quiz",), "cap raised")
+        archived = store.db.execute("SELECT COUNT(*) FROM superseded_calls").fetchone()[0]
+        _, provider = _run(store, settings, registry, prices, specs)
+        assert (n, archived, provider.calls) == (len(specs), len(specs), len(specs))
 
 
 class TestJudging:

@@ -6,7 +6,7 @@ variants: 2
 languages: [en, fr]
 max_tokens:
   default: 300
-  quiz: 150
+  quiz: 1000   # spec said 150; raised 2026-11-28: models without thinking work sums out in the answer
 # Thinking: each model runs at its minimum. Send nothink_params from models.yaml where set;
 # models that cannot reduce thinking (DeepSeek R1) run at default. See registry.thinking_mode().
 thinking: minimum
@@ -22,7 +22,7 @@ retries:
   initial_wait_s: 1
   max_wait_s: 60
 providers:
-  anthropic: {concurrency: 4, requests_per_minute: 50}
+  anthropic: {concurrency: 6, requests_per_minute: 120}
   openai: {concurrency: 4, requests_per_minute: 60}
   google: {concurrency: 4, requests_per_minute: 60}
   xai: {concurrency: 2, requests_per_minute: 30}
