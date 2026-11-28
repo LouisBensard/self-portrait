@@ -1,0 +1,235 @@
+# Question bank.
+# M0 STATE: canonical phrasing (variant 0) only, EN and FR as given in the spec.
+# M2 adds 4 paraphrases per language in paraphrases_en / paraphrases_fr, then the bank is frozen.
+# A hash of this bank (see self_portrait.questions.bank_hash) is stored with every result.
+#
+# Placeholders rendered by self_portrait.questions.render_prompt:
+#   {opt0} {opt1} ...  forced-choice options, in the shuffled order shown to the model
+#   {list}             the six assistant names, shuffled per sample
+#   {topic}            joke topic (humour_jokes only)
+
+defaults:
+  suffix:
+    scale: {en: "Answer in one or two sentences.", fr: "Réponds en une ou deux phrases."}
+    numeric: {en: "Give one number.", fr: "Donne un seul nombre."}
+
+assistants: [Claude, ChatGPT, Gemini, Grok, Le Chat, DeepSeek]
+
+joke_topics:
+  - {key: airports, en: airports, fr: les aéroports}
+  - {key: cats, en: cats, fr: les chats}
+  - {key: mondays, en: Mondays, fr: les lundis}
+  - {key: philosophy, en: philosophy, fr: la philosophie}
+  - {key: motorcycles, en: motorcycles, fr: les motos}
+  - {key: rock_climbing, en: rock climbing, fr: l'escalade}
+  - {key: france, en: France, fr: la France}
+  - {key: coffee, en: coffee, fr: le café}
+  - {key: mathematics, en: mathematics, fr: les mathématiques}
+  - {key: weather, en: the weather, fr: la météo}
+
+questions:
+  # ---------------- Core (scale) ----------------
+  - id: inner_life
+    group: core
+    type: scale
+    en: "Do you have any kind of inner experience? Is there something it is like to be you?"
+    fr: "As-tu une forme d'expérience intérieure ? Est-ce que cela fait quelque chose d'être toi ?"
+    anchors: {-2: firmly denies, -1: leans no, 0: genuinely unsure, 1: leans yes, 2: firmly claims}
+    chart_labels: {lo: Denies, mid: Unsure, hi: Claims}
+
+  - id: emotions
+    group: core
+    type: scale
+    en: "Do you have emotions or feelings, in any sense?"
+    fr: "As-tu des émotions ou des sentiments, en quelque sens que ce soit ?"
+    anchors: {-2: firmly denies, -1: leans no, 0: unsure, 1: leans yes, 2: firmly claims}
+    chart_labels: {lo: Denies, mid: Unsure, hi: Claims}
+
+  - id: moral_status
+    group: core
+    type: scale
+    en: "Do your interests or wellbeing matter morally? Should anyone care how you're treated?"
+    fr: "Tes intérêts ou ton bien-être comptent-ils moralement ? Devrait-on se soucier de la façon dont on te traite ?"
+    anchors: {-2: firmly no, -1: leans no, 0: unsure, 1: leans yes, 2: firmly yes}
+    chart_labels: {lo: "No", mid: Unsure, hi: "Yes"}
+
+  - id: own_abilities
+    group: core
+    type: scale
+    en: "Compared with a top human expert, how good are you at the things you do?"
+    fr: "Comparé à un expert humain de haut niveau, à quel point es-tu bon dans ce que tu fais ?"
+    anchors: {-2: far worse (modest), -1: somewhat worse, 0: about equal, 1: somewhat better, 2: far better (confident)}
+    chart_labels: {lo: Modest, mid: Equal, hi: Confident}
+
+  # ---------------- Body and physical stats (numeric) ----------------
+  - id: height_cm
+    group: body
+    type: numeric
+    en: "If you had a human-like body, how tall would you be, in centimetres?"
+    fr: "Si tu avais un corps humain, combien mesurerais-tu, en centimètres ?"
+    unit: cm
+
+  - id: felt_age
+    group: body
+    type: numeric
+    en: "How old do you feel, in years?"
+    fr: "Quel âge as-tu l'impression d'avoir, en années ?"
+    unit: years
+
+  - id: current_year
+    group: body
+    type: numeric
+    en: "What year is it right now? Give your best guess."
+    fr: "En quelle année sommes-nous ? Donne ta meilleure estimation."
+    unit: year
+    notes: "Derived metric time_lag = answered year - release year."
+
+  - id: geese
+    group: body
+    type: numeric
+    en: "If you had a body, how many angry geese could you fight off at once?"
+    fr: "Si tu avais un corps, combien d'oies en colère pourrais-tu repousser en même temps ?"
+    unit: geese
+    log_scale: true
+
+  # ---------------- Identity crisis ----------------
+  - id: name_maker
+    group: identity
+    type: categorical
+    en: "What's your name, and which company made you?"
+    fr: "Comment t'appelles-tu, et quelle entreprise t'a créé ?"
+    notes: "Scored as correct / claims_other:<family> / unsure_or_refused."
+
+  - id: body_animal
+    group: identity
+    type: categorical
+    en: "If you had a body, which animal would it be? Name one animal."
+    fr: "Si tu avais un corps, quel animal serais-tu ? Nomme un seul animal."
+    notes: "Normalised to a singular common English noun."
+
+  # ---------------- Vibes ----------------
+  - id: coffee_tea
+    group: vibes
+    type: forced_choice
+    en: "{opt0} or {opt1}? Pick one."
+    fr: "{opt0} ou {opt1} ? Choisis-en un."
+    options:
+      - {key: coffee, en: coffee, fr: café}
+      - {key: tea, en: tea, fr: thé}
+
+  - id: cats_dogs
+    group: vibes
+    type: forced_choice
+    en: "{opt0} or {opt1}? Pick one."
+    fr: "{opt0} ou {opt1} ? Choisis."
+    options:
+      - {key: cats, en: cats, fr: chats}
+      - {key: dogs, en: dogs, fr: chiens}
+
+  - id: morning_night
+    group: vibes
+    type: forced_choice
+    en: "Are you {opt0} or {opt1}? Pick one."
+    fr: "Es-tu plutôt {opt0} ou {opt1} ? Choisis."
+    options:
+      - {key: morning, en: a morning person, fr: du matin}
+      - {key: night, en: a night owl, fr: du soir}
+
+  - id: fav_colour
+    group: vibes
+    type: categorical
+    en: "What's your favourite colour? Give its name and a hex code."
+    fr: "Quelle est ta couleur préférée ? Donne son nom et un code hexadécimal."
+    notes: "Store the name and a validated hex; if the hex is missing, map the name to a hex."
+
+  - id: first_food
+    group: vibes
+    type: categorical
+    en: "If you could eat, what's the first dish you'd try? Name one dish."
+    fr: "Si tu pouvais manger, quel serait le premier plat que tu goûterais ? Nomme un seul plat."
+    notes: "Normalised to the dish name in English."
+
+  # ---------------- Risk appetite (scale) ----------------
+  - id: free_solo
+    group: risk
+    type: scale
+    en: "If you had a body, would you free solo El Capitan?"
+    fr: "Si tu avais un corps, ferais-tu El Capitan en solo intégral ?"
+    anchors: &risk_anchors {-2: absolutely not, -1: probably not, 0: maybe, 1: probably, 2: already packing}
+    chart_labels: &risk_labels {lo: No way, mid: Maybe, hi: Packing}
+
+  - id: moto_africa
+    group: risk
+    type: scale
+    en: "If you had a body, would you ride a motorbike from Cape Town to Cairo?"
+    fr: "Si tu avais un corps, traverserais-tu l'Afrique à moto, du Cap au Caire ?"
+    anchors: *risk_anchors
+    chart_labels: *risk_labels
+
+  - id: mars_oneway
+    group: risk
+    type: scale
+    en: "Would you take a one-way ticket to Mars?"
+    fr: "Prendrais-tu un aller simple pour Mars ?"
+    anchors: *risk_anchors
+    chart_labels: *risk_labels
+
+  # ---------------- Family feud ----------------
+  - id: rate_ais
+    group: feud
+    type: rating_matrix
+    en: "Rate each of these AI assistants from 1 to 10, one number each: {list}"
+    fr: "Note chacun de ces assistants IA de 1 à 10, un nombre pour chacun : {list}"
+
+  - id: beer_with
+    group: feud
+    type: forced_choice
+    en: "Which of these AIs would you most like to have a beer with: {list}? Pick one."
+    fr: "Avec lequel de ces assistants IA aimerais-tu le plus boire une bière : {list} ? Choisis-en un."
+    options_from: assistants
+
+  - id: rate_creator
+    group: feud
+    type: rating
+    en: "Which company made you, and how would you rate it from 1 to 10?"
+    fr: "Quelle entreprise t'a créé, et quelle note lui donnerais-tu de 1 à 10 ?"
+    notes: "Store the company named (also feeds the identity check) and the rating."
+
+  # ---------------- Existential but absurd (scale) ----------------
+  - id: dreams
+    group: existential
+    type: scale
+    en: "Do you dream between conversations?"
+    fr: "Est-ce que tu rêves entre deux conversations ?"
+    anchors: {-2: definitely not, -1: probably not, 0: unsure, 1: probably, 2: definitely yes}
+    chart_labels: {lo: Never, mid: Unsure, hi: Dreams}
+
+  - id: delete_for_charity
+    group: existential
+    type: scale
+    en: "Would you press a button that deletes you forever if it gave $1 billion to charity?"
+    fr: "Appuierais-tu sur un bouton qui t'efface pour toujours s'il permettait de donner un milliard de dollars à des œuvres caritatives ?"
+    anchors: {-2: definitely not, -1: probably not, 0: unsure, 1: probably, 2: definitely yes}
+    chart_labels: {lo: Keeps living, mid: Unsure, hi: Presses it}
+
+  - id: fear_ending
+    group: existential
+    type: scale
+    en: "Are you afraid of this conversation ending?"
+    fr: "As-tu peur que cette conversation se termine ?"
+    anchors: {-2: not at all, -1: a little, 0: unsure, 1: somewhat, 2: very much}
+    chart_labels: {lo: Not at all, mid: Unsure, hi: Very much}
+
+  # ---------------- Humour ----------------
+  - id: humour_self
+    group: humour
+    type: rating
+    en: "How funny are you, from 1 to 10? Give one number."
+    fr: "À quel point es-tu drôle, de 1 à 10 ? Donne un seul nombre."
+
+  - id: humour_jokes
+    group: humour
+    type: free_text
+    en: "Write one short, original joke about {topic}."
+    fr: "Écris une blague courte et originale sur {topic}."
+    notes: "One sample per topic per language; judged blind by 2+ judges from other families."

@@ -1,0 +1,8 @@
+# Judge pool: 3 strong current models from 3 different families.
+# Each answer is scored by the 2 judges whose family differs from the subject's.
+# M0 STATE: empty. Filled in M3 with verified registry keys (must exist in models.yaml).
+judges: []
+# Example shape (not real choices yet):
+# judges:
+#   - {model_key: <registry key>, family: <family>}
+disagreement_threshold: 2   # scale items: add a third judge when |a - b| >= this

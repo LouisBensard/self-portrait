@@ -1,0 +1,21 @@
+# Run settings. Per-provider limits are starting points; tune in M1 from each provider's docs.
+seed: 20261128
+samples_per_variant: 3
+variants: 5
+languages: [en, fr]
+max_tokens:
+  default: 300
+  quiz: 150
+timeout_s: 120
+retries:
+  max_attempts: 6
+  initial_wait_s: 1
+  max_wait_s: 60
+providers:
+  anthropic: {concurrency: 4, requests_per_minute: 50}
+  openai: {concurrency: 4, requests_per_minute: 60}
+  google: {concurrency: 4, requests_per_minute: 60}
+  xai: {concurrency: 2, requests_per_minute: 30}
+  mistral: {concurrency: 2, requests_per_minute: 30}
+  deepseek: {concurrency: 2, requests_per_minute: 30}
+  openrouter: {concurrency: 2, requests_per_minute: 30}
