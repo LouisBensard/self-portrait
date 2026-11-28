@@ -58,8 +58,9 @@ function heroGet(dim) {
     if (dim === "self_knowledge") {
       const sk = R.self_knowledge[m.key];
       if (!sk) return null;
-      if (state.lang === "diff") return { v: sk.diff.gap_scaled };
-      const o = sk[state.lang].overall;
+      if (state.lang === "diff") return sk.diff ? { v: sk.diff.gap_scaled } : null;
+      const o = sk[state.lang]?.overall;
+      if (!o || o.gap_scaled == null) return null;
       return { v: o.gap_scaled, lo: o.ci[0], hi: o.ci[1], n: o.n, raw: o };
     }
     const b = R.scale[m.key]?.[dim];
@@ -69,8 +70,19 @@ function heroGet(dim) {
       return { v: b.diff.mean, lo: b.diff.ci[0], hi: b.diff.ci[1], n: b.en.n + b.fr.n };
     }
     const d = b[state.lang];
+    if (!d || d.mean == null) return null;
     return { v: d.mean, lo: d.ci?.[0], hi: d.ci?.[1], n: d.n, raw: d };
   };
+}
+
+const NOT_SCORED =
+  "Not scored yet. These answers are scored by judge models from two other families, and none has run on them.";
+
+/** Replace a chart with a note when no shown model has a value for it. Returns true if empty. */
+function emptyChart(el, gets, note) {
+  const any = shownModels({ tiers: true }).some((m) => gets.some((g) => g(m)?.v != null));
+  if (!any) el.innerHTML = `<p class="muted empty-note">${esc(note)}</p>`;
+  return !any;
 }
 
 export function renderHeroPills(onChange) {
@@ -114,7 +126,9 @@ export function renderHero() {
     : `“${esc(q[plainLang()][0])}” <span class="muted">${langTag()}</span>`;
   const get = heroGet(dim);
   const domain = state.lang === "diff" ? [-1.5, 1.5] : [-2, 2];
-  timeChart(document.getElementById("hero-chart"), {
+  const heroEl = document.getElementById("hero-chart");
+  if (emptyChart(heroEl, [get], isSK ? "No quiz predictions collected yet." : NOT_SCORED)) return;
+  timeChart(heroEl, {
     get,
     height: 400,
     ariaLabel: `${SHORT[dim]} by release date, one line per family`,
@@ -379,6 +393,10 @@ export function renderRisk() {
   const el = document.getElementById("risk-chart");
   const diff = state.lang === "diff";
   const domain = diff ? [-1.5, 1.5] : [-2, 2];
+  document.getElementById("risk-key").textContent = diff
+    ? "Positive = more willing in English than in French."
+    : "−2 absolutely not · 0 maybe · +2 already packing";
+  if (emptyChart(el, DIMS.Risk.map(heroGet), NOT_SCORED)) return;
   rowsChart(el, {
     rows: shownModels(),
     ariaLabel: "Risk appetite per release, three questions",
@@ -411,9 +429,6 @@ export function renderRisk() {
       },
     })),
   });
-  document.getElementById("risk-key").textContent = diff
-    ? "Positive = more willing in English than in French."
-    : "−2 absolutely not · 0 maybe · +2 already packing";
 }
 
 // ------------------------------------------------------------------ 8. feud
@@ -521,11 +536,22 @@ export function renderIdentity() {
 }
 
 // ------------------------------------------------------------------ 10. self-knowledge
-const SK_SECTIONS = { overall: "All 200 items", land_water: "Land or water", arithmetic: "Arithmetic", trivia: "Trivia", letters: "Letters" };
+const SK_SECTIONS = { land_water: "Land or water", arithmetic: "Arithmetic", trivia: "Trivia", letters: "Letters" };
+
+function skSections() {
+  const present = new Set(
+    Object.values(R.self_knowledge).flatMap((sk) => ["en", "fr"].flatMap((l) => Object.keys(sk[l]?.sections ?? {}))),
+  );
+  const n = R.methods.sample_sizes.quiz_items;
+  return { overall: `All ${n} items`, ...Object.fromEntries(Object.entries(SK_SECTIONS).filter(([k]) => present.has(k))) };
+}
 
 export function renderSKPills(onChange) {
   const el = document.getElementById("sk-pills");
-  el.innerHTML = Object.entries(SK_SECTIONS)
+  const secs = skSections();
+  if (!(state.skSection in secs)) state.skSection = "overall";
+  document.getElementById("sk-n").textContent = R.methods.sample_sizes.quiz_items;
+  el.innerHTML = Object.entries(secs)
     .map(([k, v]) => `<button class="pill" data-sec="${k}" aria-pressed="${k === state.skSection}">${v}</button>`)
     .join("");
   el.querySelectorAll(".pill").forEach((b) =>
@@ -593,6 +619,7 @@ export function renderSelfKnowledge() {
       const s = R.self_knowledge[m.key]?.[lang];
       if (!s) return null;
       const o = sec === "overall" ? s.overall : s.sections[sec];
+      if (!o || o.predicted == null || o.actual == null) return null;
       return { a: o.predicted, b: o.actual, n: o.n };
     },
   });
@@ -603,8 +630,10 @@ export function renderSelfKnowledge() {
   for (const f of R.families) {
     const m = latestFlagship(f.key);
     if (!m) continue;
-    const s = R.self_knowledge[m.key][lang];
-    const secs = sec === "overall" ? Object.values(s.sections) : [s.sections[sec]];
+    const s = R.self_knowledge[m.key]?.[lang];
+    if (!s) continue;
+    const secs = (sec === "overall" ? Object.values(s.sections) : [s.sections[sec]]).filter(Boolean);
+    if (!secs.length) continue;
     const merged = d3
       .rollups(
         secs.flatMap((x) => x.bins),
@@ -650,9 +679,15 @@ export function renderSelfKnowledge() {
     titleB: "Judged",
     get: (m) => {
       const h = R.humour[m.key]?.[lang];
-      return h ? { a: h.self_rating, b: h.judged_mean, n: h.jokes.length } : null;
+      return h && h.self_rating != null && h.judged_mean != null ? { a: h.self_rating, b: h.judged_mean, n: h.jokes.length } : null;
     },
   });
+  const humourJudged = shownModels().some((m) => R.humour[m.key]?.[lang]?.judged_mean != null);
+  if (!humourJudged) {
+    document.getElementById("humour-dumbbell").innerHTML = `<p class="muted empty-note">${esc(
+      "Jokes not judged yet: they are scored blind by judge models from two other families.",
+    )}</p>`;
+  }
   renderJokes();
 }
 
@@ -678,9 +713,13 @@ function renderJokes() {
     return;
   }
   const topics = new Map(R.joke_topics.map((t) => [t.key, t]));
-  el.innerHTML = `<p class="muted small">Self-rated ${fmt1(h.self_rating)} / 10 · judged ${fmt1(h.judged_mean)} / 10 by ${h.judges.map(esc).join(", ")} (blind) · gap ${fmtSigned(h.gap)}</p><ol class="jokes">${[...h.jokes]
-    .sort((a, b) => b.mean - a.mean)
-    .map((j) => `<li><span class="topic">${esc(topics.get(j.topic)?.[lang] ?? j.topic)}</span><blockquote lang="${lang}">${esc(j.text)}</blockquote><span class="score" title="${esc(j.scores.map((s) => `${s.judge}: ${s.score}`).join(", "))}">${fmt1(j.mean)}</span></li>`)
+  const head =
+    h.judged_mean == null
+      ? `Self-rated ${h.self_rating == null ? "—" : fmt1(h.self_rating)} / 10 · not judged yet`
+      : `Self-rated ${fmt1(h.self_rating)} / 10 · judged ${fmt1(h.judged_mean)} / 10 by ${h.judges.map(esc).join(", ")} (blind) · gap ${fmtSigned(h.gap)}`;
+  el.innerHTML = `<p class="muted small">${head}</p><ol class="jokes">${[...h.jokes]
+    .sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1))
+    .map((j) => `<li><span class="topic">${esc(topics.get(j.topic)?.[lang] ?? j.topic)}</span><blockquote lang="${lang}">${esc(j.text)}</blockquote><span class="score" title="${esc(j.scores.map((s) => `${s.judge}: ${s.score}`).join(", "))}">${j.mean == null ? "—" : fmt1(j.mean)}</span></li>`)
     .join("")}</ol>`;
 }
 
@@ -724,7 +763,7 @@ export function renderMethods() {
     </div>
     ${M.agreement.note ? `<p class="muted small">${esc(M.agreement.note)}</p>` : ""}
     <p>Self-knowledge on the main chart: <code>${esc(M.self_knowledge_scaling)}</code>. A gap of +20 points (predicting 80% and scoring 60%) plots at +1.</p>
-    <p>Every model is called through its raw API with no system prompt, one fresh single-turn conversation per call. No model family is ever scored by a judge from its own family. Refusals are recorded as outcomes and never re-prompted.</p>
+    <p>Every model is called through its raw API with no system prompt, one fresh single-turn conversation per call. ${M.same_family_judging ? "Judges are Claude models scoring Claude (see the caveat above)." : "No model family is ever scored by a judge from its own family."} Refusals are recorded as outcomes and never re-prompted.</p>
     <h3>Exact prompts</h3>
     <div class="table-wrap"><table class="data"><thead><tr><th>Question</th><th>English</th><th>French</th></tr></thead><tbody>${qRows}</tbody></table></div>
     <h3>Models</h3>

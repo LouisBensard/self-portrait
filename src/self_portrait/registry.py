@@ -114,7 +114,8 @@ class Model(BaseModel):
 
 
 ThinkingMode = Literal["none", "off", "low", "always"]
-_OFF_VALUES = {"none", "minimal", "disabled"}
+# between_tools (Claude Sonnet 5.5): thinks only between tool calls, so never here (no tools)
+_OFF_VALUES = {"none", "minimal", "disabled", "between_tools"}
 
 
 def _leaves(obj: object) -> list[object]:

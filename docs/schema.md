@@ -11,12 +11,13 @@ Conventions:
 - Refusals count in `n` and in `refusal_rate`, never in means.
 - `models` lists the core set from `config/run.yaml`. `thinking` is how the model ran at minimum thinking: `none` (never thinks), `off`, `low` (its lowest level) or `always`.
 - Models with `has_data: false` appear in `models` only.
+- From `analyze`, anything not collected or not judged yet is left out of its block (or `null`), and the site shows it as not scored.
 
 ## Top level
 
 | Key | Content |
 |---|---|
-| `meta` | `mock` (bool), `schema_version`, `seed`, `generated_at` (ISO 8601), `question_bank_hash`, `langs` |
+| `meta` | `mock` (bool), `schema_version`, `seed`, `generated_at` (ISO 8601), `question_bank_hash`, `quiz_hash` (analyze only), `langs` |
 | `families` | `[{key, name, maker, color_light, color_dark, shape}]` |
 | `models` | `[{key, family, display_name, tier, flagship, release_date, release_date_verified, route, status, reasoning, thinking, has_data}]` |
 | `questions` | `[{id, group, type, en: [variants], fr: [variants], suffix_en, suffix_fr, anchors, chart_labels, options, unit, log_scale}]` |

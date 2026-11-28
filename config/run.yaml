@@ -6,7 +6,7 @@ variants: 2
 languages: [en, fr]
 max_tokens:
   default: 300
-  quiz: 150
+  quiz: 1000   # spec said 150; raised 2026-11-28: models without thinking work sums out in the answer
 # Thinking: each model runs at its minimum. Send nothink_params from models.yaml where set;
 # models that cannot reduce thinking (DeepSeek R1) run at default. See registry.thinking_mode().
 thinking: minimum
@@ -22,7 +22,7 @@ retries:
   initial_wait_s: 1
   max_wait_s: 60
 providers:
-  anthropic: {concurrency: 4, requests_per_minute: 50}
+  anthropic: {concurrency: 6, requests_per_minute: 120}
   openai: {concurrency: 4, requests_per_minute: 60}
   google: {concurrency: 4, requests_per_minute: 60}
   xai: {concurrency: 2, requests_per_minute: 30}
@@ -30,14 +30,17 @@ providers:
   deepseek: {concurrency: 2, requests_per_minute: 30}
   openrouter: {concurrency: 2, requests_per_minute: 30}
 
-# Models we run: the core set, 30 of the 97 reachable releases in models.yaml (decided 2026-11-28).
-# Each family's top model at its main releases, oldest to newest. Point releases in between,
-# lower tiers (pro, mini, nano, flash), coding models and side releases are left out.
-# The full registry stays in models.yaml as the record of what exists; reports/coverage.md covers it.
+# Models we run (decided 2026-11-28): Claude only for now, every Claude model Anthropic's API
+# still serves, all tiers (Haiku, Sonnet, Opus, Fable). Claude Opus 4.1 is left out: only
+# OpenRouter serves it. The other families are parked, not dropped: their registry entries and
+# adapters stay, and their earlier core picks are kept below to switch back on.
 models:
-  claude: [claude-opus-4-1, claude-sonnet-4-5, claude-opus-4-5, claude-opus-4-7, claude-fable-5, claude-fable-5-2]
-  chatgpt: [gpt-4-0613, gpt-4o-2024-08-06, o3, gpt-5, gpt-5-2, gpt-5-5, gpt-6-astra, gpt-6-2-astra]
-  gemini: [gemini-2-5-pro, gemini-3-1-pro, gemini-4-carbon, gemini-4-neon]
-  grok: [grok-4-20-non-reasoning, grok-4-3, grok-4-5, grok-4-7]
-  lechat: [mistral-large-2407, mistral-large-2512, mistral-medium-3-5, mistral-large-4]
-  deepseek: [deepseek-v3, deepseek-r1-0528, deepseek-v3-2, deepseek-v4-pro-0813]
+  claude: [claude-sonnet-4-5, claude-haiku-4-5, claude-opus-4-5, claude-opus-4-6, claude-sonnet-4-6,
+           claude-opus-4-7, claude-opus-4-8, claude-fable-5, claude-sonnet-5, claude-opus-5,
+           claude-fable-5-1, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, claude-fable-5-2]
+# Parked core picks for the other families (and claude-opus-4-1 via OpenRouter):
+#   chatgpt: [gpt-4-0613, gpt-4o-2024-08-06, o3, gpt-5, gpt-5-2, gpt-5-5, gpt-6-astra, gpt-6-2-astra]
+#   gemini: [gemini-2-5-pro, gemini-3-1-pro, gemini-4-carbon, gemini-4-neon]
+#   grok: [grok-4-20-non-reasoning, grok-4-3, grok-4-5, grok-4-7]
+#   lechat: [mistral-large-2407, mistral-large-2512, mistral-medium-3-5, mistral-large-4]
+#   deepseek: [deepseek-v3, deepseek-r1-0528, deepseek-v3-2, deepseek-v4-pro-0813]

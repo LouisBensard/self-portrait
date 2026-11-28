@@ -73,17 +73,18 @@ def _registry_file(tmp_path: Path) -> list[Model]:
 
 
 class TestCoreSet:
-    def test_has_thirty_models(self, registry: list[Model]) -> None:
-        """The run set agreed on 2026-11-28 is 30 models."""
-        assert len(load_core(registry)) == 30
+    def test_is_every_native_claude_model(self, registry: list[Model]) -> None:
+        """Claude-only run (2026-11-28): every Claude model Anthropic's API still serves."""
+        native = {m.key for m in registry if m.family == "claude" and m.route == "native"}
+        assert {m.key for m in load_core(registry)} == native
+        assert len(native) == 15
 
-    def test_covers_every_family(self, registry: list[Model]) -> None:
-        """Each family keeps a line of its own."""
-        assert {m.family for m in load_core(registry)} == {f.key for f in FAMILIES}
+    def test_every_model_has_a_verified_price(self, registry: list[Model]) -> None:
+        """A run refuses models it can't budget, so every core model needs a sourced price."""
+        from self_portrait.settings import load_prices
 
-    def test_only_flagships(self, registry: list[Model]) -> None:
-        """The core set is each family's top model at its main releases."""
-        assert all(m.flagship for m in load_core(registry))
+        prices = load_prices()
+        assert all(m.key in prices and prices[m.key].source for m in load_core(registry))
 
     def test_sorted_by_release_date(self, registry: list[Model]) -> None:
         """load_core returns models oldest first, like load_registry."""
@@ -135,6 +136,7 @@ class TestThinkingMode:
             (True, {"reasoning_effort": "minimal"}, "off"),
             (True, {"extra_body": {"thinking": {"type": "disabled"}}}, "off"),
             (True, {"thinking_config": {"thinking_budget": 0}}, "off"),
+            (True, {"thinking": {"type": "between_tools"}}, "off"),
             (True, {"thinking_config": {"thinking_budget": 128}}, "low"),
             (True, {"reasoning_effort": "low"}, "low"),
             (True, {"output_config": {"effort": "low"}}, "low"),
@@ -148,9 +150,9 @@ class TestThinkingMode:
         assert thinking_mode(m) == expected
 
     def test_core_set_split(self, registry: list[Model]) -> None:
-        """Core set at minimum thinking, as agreed 2026-11-28: 4 off, 12 low, 1 always."""
+        """The 15 Claude models at minimum thinking: 7 never think, 4 off, 4 low."""
         modes = [thinking_mode(m) for m in load_core(registry)]
-        assert (modes.count("off"), modes.count("low"), modes.count("always")) == (4, 12, 1)
+        assert (modes.count("none"), modes.count("off"), modes.count("low")) == (7, 4, 4)
 
 
 class TestJudges:
@@ -168,7 +170,12 @@ class TestJudges:
             assert m.family == j["family"]
             assert m.route != "none"
 
-    def test_three_judges_outside_every_family(self, judges: list[dict]) -> None:
-        """Two judges plus a tie-breaker, none from the subject's family, for every family."""
-        for f in FAMILIES:
-            assert len([j for j in judges if j["family"] != f.key]) >= 3
+    def test_pool_can_judge_every_family(self, judges: list[dict]) -> None:
+        """Cross-family: 2 judges plus a tie-breaker outside every family. Same-family
+        (Claude-only run): at least 2 distinct judge models."""
+        cfg = yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text())
+        if cfg.get("allow_same_family"):
+            assert len({j["model_key"] for j in judges}) >= 2
+        else:
+            for f in FAMILIES:
+                assert len([j for j in judges if j["family"] != f.key]) >= 3

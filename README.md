@@ -9,7 +9,7 @@ Self-Portrait asks the main releases of six model families (Claude, ChatGPT, Gem
 - deliberately silly self-descriptions (height, favourite colour, how many angry geese it could fight off)
 - what it thinks of its rivals and its maker
 
-> **Status: M1.** The site still runs on **mock data** (seeded random values, clearly badged). The model registry is verified: 171 releases with sourced release dates, API IDs and retirement status (checked 2026-11-28), of which a core set of 30 is run (see `config/run.yaml` and `docs/methods.md`). Provider adapters and `discover` work. No paid API call has been made.
+> **Status: M2 draft + pipeline.** The site still runs on **mock data** (seeded random values, clearly badged). The model registry is verified: 171 releases with sourced release dates, API IDs and retirement status (checked 2026-11-28), of which a core set of 30 is run (see `config/run.yaml` and `docs/methods.md`). Provider adapters and `discover` work. The full pipeline (plan, run, judge, analyze) is built and tested against a scripted fake provider; no paid answer has been collected yet.
 
 ## Quick start
 
@@ -22,6 +22,8 @@ uv run selfportrait site serve    # http://127.0.0.1:8000
 uv run pytest
 ```
 
+Live site: https://louisbensard.com/self-portrait/ (deployed from `main` by `.github/workflows/pages.yml`).
+
 ## Commands
 
 | Command | What it does | Status |
@@ -29,11 +31,12 @@ uv run pytest
 | `selfportrait mock` | Fake but realistic `results.json` from the real registry and question bank | ✅ |
 | `selfportrait site serve` | Local preview of `site/` | ✅ |
 | `selfportrait discover` | Free list-models calls per provider, writes `reports/coverage.md` | ✅ |
-| `selfportrait estimate` | Calls, tokens and cost per model | M3 |
-| `selfportrait quiz build` | Generate and freeze `data/quiz.json` | M3 |
-| `selfportrait run` | Collect answers (`--dry-run`, `--budget`, `--batch`) | M3 |
-| `selfportrait judge` | Cross-family judging | M3 |
-| `selfportrait analyze` | Real `results.json` and CSV exports | M3 |
+| `selfportrait estimate` | Calls, tokens and cost per model (`--family`, `--models`) | ✅ |
+| `selfportrait quiz build` | Generate and freeze `data/quiz.json` | ✅ arithmetic and letters; land/water and trivia pending |
+| `selfportrait probe` | One tiny paid call per model to check it still answers | ✅ |
+| `selfportrait run` | Collect answers (`--dry-run`, `--budget` required, resumable) | ✅ (`--batch` not yet) |
+| `selfportrait judge` | Cross-family judging (`--budget`) | ✅ needs judges from 2 other families |
+| `selfportrait analyze` | Real `results.json` | ✅ (CSV exports not yet) |
 
 ## API keys
 
@@ -64,7 +67,7 @@ tests/        pytest
 ## Ground rules
 
 - No system prompt; one fresh single-turn call per sample; exact payloads stored.
-- No model family is ever judged by its own family.
+- Judges: by default no model family is judged by its own family. The current Claude-only run is the exception: Claude Haiku 5.5 and 4.5 judge Claude (`allow_same_family` in `config/judges.yaml`), and the site says so.
 - Refusals are outcomes, never re-prompted.
 - Every paid command supports `--dry-run` and `--budget`.
 - These are self-reports shaped by training and prompting, not evidence about inner states.

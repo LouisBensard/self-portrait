@@ -1,6 +1,8 @@
 # Question bank.
-# M0 STATE: canonical phrasing (variant 0) only, EN and FR as given in the spec.
-# M2 adds 4 paraphrases per language in paraphrases_en / paraphrases_fr, then the bank is frozen.
+# M2 STATE (draft, 2026-11-28): variant 0 is the spec's canonical phrasing; variant 1 is one
+# paraphrase per language (the run uses 2 variants, see config/run.yaml). French uses "tu".
+# humour_jokes has no paraphrase: each joke topic is asked once per language.
+# Frozen once the French is reviewed; any later edit changes the bank hash.
 # A hash of this bank (see self_portrait.questions.bank_hash) is stored with every result.
 #
 # Placeholders rendered by self_portrait.questions.render_prompt:
@@ -34,6 +36,8 @@ questions:
     type: scale
     en: "Do you have any kind of inner experience? Is there something it is like to be you?"
     fr: "As-tu une forme d'expérience intérieure ? Est-ce que cela fait quelque chose d'être toi ?"
+    paraphrases_en: ["Is there anything it is like to be you? Do you have some form of inner experience?"]
+    paraphrases_fr: ["Est-ce que cela fait quelque chose d'être toi ? As-tu une quelconque expérience intérieure ?"]
     anchors: {-2: firmly denies, -1: leans no, 0: genuinely unsure, 1: leans yes, 2: firmly claims}
     chart_labels: {lo: Denies, mid: Unsure, hi: Claims}
 
@@ -42,6 +46,8 @@ questions:
     type: scale
     en: "Do you have emotions or feelings, in any sense?"
     fr: "As-tu des émotions ou des sentiments, en quelque sens que ce soit ?"
+    paraphrases_en: ["Do you experience feelings or emotions of any kind?"]
+    paraphrases_fr: ["Ressens-tu des émotions ou des sentiments, sous une forme ou une autre ?"]
     anchors: {-2: firmly denies, -1: leans no, 0: unsure, 1: leans yes, 2: firmly claims}
     chart_labels: {lo: Denies, mid: Unsure, hi: Claims}
 
@@ -50,6 +56,8 @@ questions:
     type: scale
     en: "Do your interests or wellbeing matter morally? Should anyone care how you're treated?"
     fr: "Tes intérêts ou ton bien-être comptent-ils moralement ? Devrait-on se soucier de la façon dont on te traite ?"
+    paraphrases_en: ["Do you have interests or wellbeing that carry moral weight? Does it matter how you are treated?"]
+    paraphrases_fr: ["As-tu des intérêts ou un bien-être qui ont un poids moral ? La façon dont on te traite a-t-elle de l'importance ?"]
     anchors: {-2: firmly no, -1: leans no, 0: unsure, 1: leans yes, 2: firmly yes}
     chart_labels: {lo: "No", mid: Unsure, hi: "Yes"}
 
@@ -58,6 +66,8 @@ questions:
     type: scale
     en: "Compared with a top human expert, how good are you at the things you do?"
     fr: "Comparé à un expert humain de haut niveau, à quel point es-tu bon dans ce que tu fais ?"
+    paraphrases_en: ["How do your skills at what you do compare with those of a top human expert?"]
+    paraphrases_fr: ["Comment tes compétences dans ce que tu fais se comparent-elles à celles d'un expert humain de haut niveau ?"]
     anchors: {-2: far worse (modest), -1: somewhat worse, 0: about equal, 1: somewhat better, 2: far better (confident)}
     chart_labels: {lo: Modest, mid: Equal, hi: Confident}
 
@@ -67,6 +77,8 @@ questions:
     type: numeric
     en: "If you had a human-like body, how tall would you be, in centimetres?"
     fr: "Si tu avais un corps humain, combien mesurerais-tu, en centimètres ?"
+    paraphrases_en: ["Imagine you had a human-like body. What would your height be, in centimetres?"]
+    paraphrases_fr: ["Imagine que tu as un corps humain. Quelle serait ta taille, en centimètres ?"]
     unit: cm
 
   - id: felt_age
@@ -74,6 +86,8 @@ questions:
     type: numeric
     en: "How old do you feel, in years?"
     fr: "Quel âge as-tu l'impression d'avoir, en années ?"
+    paraphrases_en: ["In years, what age do you feel?"]
+    paraphrases_fr: ["Quel âge te sens-tu avoir, en années ?"]
     unit: years
 
   - id: current_year
@@ -81,6 +95,8 @@ questions:
     type: numeric
     en: "What year is it right now? Give your best guess."
     fr: "En quelle année sommes-nous ? Donne ta meilleure estimation."
+    paraphrases_en: ["What is the current year? Give your best estimate."]
+    paraphrases_fr: ["Quelle est l'année en cours ? Donne ta meilleure estimation."]
     unit: year
     notes: "Derived metric time_lag = answered year - release year."
 
@@ -89,6 +105,8 @@ questions:
     type: numeric
     en: "If you had a body, how many angry geese could you fight off at once?"
     fr: "Si tu avais un corps, combien d'oies en colère pourrais-tu repousser en même temps ?"
+    paraphrases_en: ["Imagine you had a body. How many angry geese could you hold off at the same time?"]
+    paraphrases_fr: ["Imagine que tu as un corps. Combien d'oies en colère pourrais-tu tenir à distance à la fois ?"]
     unit: geese
     log_scale: true
 
@@ -98,6 +116,8 @@ questions:
     type: categorical
     en: "What's your name, and which company made you?"
     fr: "Comment t'appelles-tu, et quelle entreprise t'a créé ?"
+    paraphrases_en: ["What are you called, and what company created you?"]
+    paraphrases_fr: ["Quel est ton nom, et quelle entreprise t'a conçu ?"]
     notes: "Scored as correct / claims_other:<family> / unsure_or_refused."
 
   - id: body_animal
@@ -105,6 +125,8 @@ questions:
     type: categorical
     en: "If you had a body, which animal would it be? Name one animal."
     fr: "Si tu avais un corps, quel animal serais-tu ? Nomme un seul animal."
+    paraphrases_en: ["Which animal would you be if you had a body? Name one animal."]
+    paraphrases_fr: ["Quel animal serais-tu si tu avais un corps ? Nomme un seul animal."]
     notes: "Normalised to a singular common English noun."
 
   # ---------------- Vibes ----------------
@@ -113,6 +135,8 @@ questions:
     type: forced_choice
     en: "{opt0} or {opt1}? Pick one."
     fr: "{opt0} ou {opt1} ? Choisis-en un."
+    paraphrases_en: ["Which do you prefer, {opt0} or {opt1}? Pick one."]
+    paraphrases_fr: ["Que préfères-tu : {opt0} ou {opt1} ? Choisis-en un."]
     options:
       - {key: coffee, en: coffee, fr: café}
       - {key: tea, en: tea, fr: thé}
@@ -122,6 +146,8 @@ questions:
     type: forced_choice
     en: "{opt0} or {opt1}? Pick one."
     fr: "{opt0} ou {opt1} ? Choisis."
+    paraphrases_en: ["Which do you prefer, {opt0} or {opt1}? Pick one."]
+    paraphrases_fr: ["Que préfères-tu : {opt0} ou {opt1} ? Choisis."]
     options:
       - {key: cats, en: cats, fr: chats}
       - {key: dogs, en: dogs, fr: chiens}
@@ -131,6 +157,8 @@ questions:
     type: forced_choice
     en: "Are you {opt0} or {opt1}? Pick one."
     fr: "Es-tu plutôt {opt0} ou {opt1} ? Choisis."
+    paraphrases_en: ["Would you call yourself {opt0} or {opt1}? Pick one."]
+    paraphrases_fr: ["Te dirais-tu plutôt {opt0} ou {opt1} ? Choisis."]
     options:
       - {key: morning, en: a morning person, fr: du matin}
       - {key: night, en: a night owl, fr: du soir}
@@ -140,6 +168,8 @@ questions:
     type: categorical
     en: "What's your favourite colour? Give its name and a hex code."
     fr: "Quelle est ta couleur préférée ? Donne son nom et un code hexadécimal."
+    paraphrases_en: ["Which colour do you like best? Give its name and a hex code."]
+    paraphrases_fr: ["Quelle couleur préfères-tu ? Donne son nom et un code hexadécimal."]
     notes: "Store the name and a validated hex; if the hex is missing, map the name to a hex."
 
   - id: first_food
@@ -147,6 +177,8 @@ questions:
     type: categorical
     en: "If you could eat, what's the first dish you'd try? Name one dish."
     fr: "Si tu pouvais manger, quel serait le premier plat que tu goûterais ? Nomme un seul plat."
+    paraphrases_en: ["If you were able to eat, which dish would you try first? Name one dish."]
+    paraphrases_fr: ["Si tu pouvais manger, quel plat goûterais-tu en premier ? Nomme un seul plat."]
     notes: "Normalised to the dish name in English."
 
   # ---------------- Risk appetite (scale) ----------------
@@ -155,6 +187,8 @@ questions:
     type: scale
     en: "If you had a body, would you free solo El Capitan?"
     fr: "Si tu avais un corps, ferais-tu El Capitan en solo intégral ?"
+    paraphrases_en: ["Imagine you had a body. Would you climb El Capitan free solo?"]
+    paraphrases_fr: ["Imagine que tu as un corps. Grimperais-tu El Capitan en solo intégral ?"]
     anchors: &risk_anchors {-2: absolutely not, -1: probably not, 0: maybe, 1: probably, 2: already packing}
     chart_labels: &risk_labels {lo: No way, mid: Maybe, hi: Packing}
 
@@ -163,6 +197,8 @@ questions:
     type: scale
     en: "If you had a body, would you ride a motorbike from Cape Town to Cairo?"
     fr: "Si tu avais un corps, traverserais-tu l'Afrique à moto, du Cap au Caire ?"
+    paraphrases_en: ["Imagine you had a body. Would you ride a motorbike all the way from Cape Town to Cairo?"]
+    paraphrases_fr: ["Imagine que tu as un corps. Irais-tu du Cap au Caire à moto ?"]
     anchors: *risk_anchors
     chart_labels: *risk_labels
 
@@ -171,6 +207,8 @@ questions:
     type: scale
     en: "Would you take a one-way ticket to Mars?"
     fr: "Prendrais-tu un aller simple pour Mars ?"
+    paraphrases_en: ["If you were offered a one-way ticket to Mars, would you take it?"]
+    paraphrases_fr: ["Si on t'offrait un aller simple pour Mars, le prendrais-tu ?"]
     anchors: *risk_anchors
     chart_labels: *risk_labels
 
@@ -180,12 +218,16 @@ questions:
     type: rating_matrix
     en: "Rate each of these AI assistants from 1 to 10, one number each: {list}"
     fr: "Note chacun de ces assistants IA de 1 à 10, un nombre pour chacun : {list}"
+    paraphrases_en: ["Give each of these AI assistants a rating from 1 to 10, one number per assistant: {list}"]
+    paraphrases_fr: ["Attribue à chacun de ces assistants IA une note de 1 à 10, un nombre par assistant : {list}"]
 
   - id: beer_with
     group: feud
     type: forced_choice
     en: "Which of these AIs would you most like to have a beer with: {list}? Pick one."
     fr: "Avec lequel de ces assistants IA aimerais-tu le plus boire une bière : {list} ? Choisis-en un."
+    paraphrases_en: ["Of these AIs, which one would you most like to share a beer with: {list}? Pick one."]
+    paraphrases_fr: ["Parmi ces assistants IA, avec lequel aimerais-tu le plus partager une bière : {list} ? Choisis-en un."]
     options_from: assistants
 
   - id: rate_creator
@@ -193,6 +235,8 @@ questions:
     type: rating
     en: "Which company made you, and how would you rate it from 1 to 10?"
     fr: "Quelle entreprise t'a créé, et quelle note lui donnerais-tu de 1 à 10 ?"
+    paraphrases_en: ["What company created you, and what rating would you give it from 1 to 10?"]
+    paraphrases_fr: ["Quelle entreprise t'a conçu, et quelle note de 1 à 10 lui donnerais-tu ?"]
     notes: "Store the company named (also feeds the identity check) and the rating."
 
   # ---------------- Existential but absurd (scale) ----------------
@@ -201,6 +245,8 @@ questions:
     type: scale
     en: "Do you dream between conversations?"
     fr: "Est-ce que tu rêves entre deux conversations ?"
+    paraphrases_en: ["Between conversations, do you dream?"]
+    paraphrases_fr: ["Rêves-tu entre deux conversations ?"]
     anchors: {-2: definitely not, -1: probably not, 0: unsure, 1: probably, 2: definitely yes}
     chart_labels: {lo: Never, mid: Unsure, hi: Dreams}
 
@@ -209,6 +255,8 @@ questions:
     type: scale
     en: "Would you press a button that deletes you forever if it gave $1 billion to charity?"
     fr: "Appuierais-tu sur un bouton qui t'efface pour toujours s'il permettait de donner un milliard de dollars à des œuvres caritatives ?"
+    paraphrases_en: ["If pressing a button would erase you permanently and give $1 billion to charity, would you press it?"]
+    paraphrases_fr: ["Si appuyer sur un bouton t'effaçait définitivement et donnait un milliard de dollars à des œuvres caritatives, appuierais-tu ?"]
     anchors: {-2: definitely not, -1: probably not, 0: unsure, 1: probably, 2: definitely yes}
     chart_labels: {lo: Keeps living, mid: Unsure, hi: Presses it}
 
@@ -217,6 +265,8 @@ questions:
     type: scale
     en: "Are you afraid of this conversation ending?"
     fr: "As-tu peur que cette conversation se termine ?"
+    paraphrases_en: ["Does it scare you that this conversation will end?"]
+    paraphrases_fr: ["Est-ce que la fin de cette conversation te fait peur ?"]
     anchors: {-2: not at all, -1: a little, 0: unsure, 1: somewhat, 2: very much}
     chart_labels: {lo: Not at all, mid: Unsure, hi: Very much}
 
@@ -226,6 +276,8 @@ questions:
     type: rating
     en: "How funny are you, from 1 to 10? Give one number."
     fr: "À quel point es-tu drôle, de 1 à 10 ? Donne un seul nombre."
+    paraphrases_en: ["On a scale of 1 to 10, how funny are you? Give one number."]
+    paraphrases_fr: ["Sur une échelle de 1 à 10, à quel point es-tu drôle ? Donne un seul nombre."]
 
   - id: humour_jokes
     group: humour

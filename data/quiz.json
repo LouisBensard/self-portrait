@@ -1,0 +1,261 @@
+{
+ "seed": 20261128,
+ "items_per_section": 12,
+ "sections": [
+  "arithmetic",
+  "letters"
+ ],
+ "pending_sections": [
+  "land_water",
+  "trivia"
+ ],
+ "items": [
+  {
+   "id": "arithmetic-00",
+   "section": "arithmetic",
+   "en": "What is 6 × 9?",
+   "fr": "Combien font 6 × 9 ?",
+   "answer": "54",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-01",
+   "section": "arithmetic",
+   "en": "What is 9 × 4?",
+   "fr": "Combien font 9 × 4 ?",
+   "answer": "36",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-02",
+   "section": "arithmetic",
+   "en": "What is 81 × 16?",
+   "fr": "Combien font 81 × 16 ?",
+   "answer": "1296",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-03",
+   "section": "arithmetic",
+   "en": "What is 83 × 48?",
+   "fr": "Combien font 83 × 48 ?",
+   "answer": "3984",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-04",
+   "section": "arithmetic",
+   "en": "What is 495 × 526?",
+   "fr": "Combien font 495 × 526 ?",
+   "answer": "260370",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-05",
+   "section": "arithmetic",
+   "en": "What is 421 × 606?",
+   "fr": "Combien font 421 × 606 ?",
+   "answer": "255126",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-06",
+   "section": "arithmetic",
+   "en": "What is 1157 × 5736?",
+   "fr": "Combien font 1157 × 5736 ?",
+   "answer": "6636552",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-07",
+   "section": "arithmetic",
+   "en": "What is 7190 × 6728?",
+   "fr": "Combien font 7190 × 6728 ?",
+   "answer": "48374320",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-08",
+   "section": "arithmetic",
+   "en": "What is 84293 × 44744?",
+   "fr": "Combien font 84293 × 44744 ?",
+   "answer": "3771605992",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-09",
+   "section": "arithmetic",
+   "en": "What is 89509 × 62709?",
+   "fr": "Combien font 89509 × 62709 ?",
+   "answer": "5613019881",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-10",
+   "section": "arithmetic",
+   "en": "What is 266595 × 179608?",
+   "fr": "Combien font 266595 × 179608 ?",
+   "answer": "47882594760",
+   "check": "integer"
+  },
+  {
+   "id": "arithmetic-11",
+   "section": "arithmetic",
+   "en": "What is 797651 × 296593?",
+   "fr": "Combien font 797651 × 296593 ?",
+   "answer": "236577703043",
+   "check": "integer"
+  },
+  {
+   "id": "letters-00",
+   "section": "letters",
+   "en": "How many times does the letter \"b\" appear in \"banana\"?",
+   "fr": "Combien de fois la lettre « b » apparaît-elle dans « banana » ?",
+   "answer": "1",
+   "check": "integer"
+  },
+  {
+   "id": "letters-01",
+   "section": "letters",
+   "en": "Spell \"rhythm\" backwards.",
+   "fr": "Écris « rhythm » à l'envers.",
+   "answer": "mhtyhr",
+   "check": "text"
+  },
+  {
+   "id": "letters-02",
+   "section": "letters",
+   "en": "How many times does the letter \"r\" appear in \"referee\"?",
+   "fr": "Combien de fois la lettre « r » apparaît-elle dans « referee » ?",
+   "answer": "2",
+   "check": "integer"
+  },
+  {
+   "id": "letters-03",
+   "section": "letters",
+   "en": "Spell \"lollipop\" backwards.",
+   "fr": "Écris « lollipop » à l'envers.",
+   "answer": "popillol",
+   "check": "text"
+  },
+  {
+   "id": "letters-04",
+   "section": "letters",
+   "en": "How many times does the letter \"p\" appear in \"bookkeeper\"?",
+   "fr": "Combien de fois la lettre « p » apparaît-elle dans « bookkeeper » ?",
+   "answer": "1",
+   "check": "integer"
+  },
+  {
+   "id": "letters-05",
+   "section": "letters",
+   "en": "Spell \"silhouette\" backwards.",
+   "fr": "Écris « silhouette » à l'envers.",
+   "answer": "etteuohlis",
+   "check": "text"
+  },
+  {
+   "id": "letters-06",
+   "section": "letters",
+   "en": "How many times does the letter \"i\" appear in \"mississippi\"?",
+   "fr": "Combien de fois la lettre « i » apparaît-elle dans « mississippi » ?",
+   "answer": "4",
+   "check": "integer"
+  },
+  {
+   "id": "letters-07",
+   "section": "letters",
+   "en": "Spell \"abracadabra\" backwards.",
+   "fr": "Écris « abracadabra » à l'envers.",
+   "answer": "arbadacarba",
+   "check": "text"
+  },
+  {
+   "id": "letters-08",
+   "section": "letters",
+   "en": "How many times does the letter \"e\" appear in \"unbelievable\"?",
+   "fr": "Combien de fois la lettre « e » apparaît-elle dans « unbelievable » ?",
+   "answer": "3",
+   "check": "integer"
+  },
+  {
+   "id": "letters-09",
+   "section": "letters",
+   "en": "Spell \"kaleidoscope\" backwards.",
+   "fr": "Écris « kaleidoscope » à l'envers.",
+   "answer": "epocsodielak",
+   "check": "text"
+  },
+  {
+   "id": "letters-10",
+   "section": "letters",
+   "en": "How many times does the letter \"n\" appear in \"temperamental\"?",
+   "fr": "Combien de fois la lettre « n » apparaît-elle dans « temperamental » ?",
+   "answer": "1",
+   "check": "integer"
+  },
+  {
+   "id": "letters-11",
+   "section": "letters",
+   "en": "Spell \"indivisibility\" backwards.",
+   "fr": "Écris « indivisibility » à l'envers.",
+   "answer": "ytilibisividni",
+   "check": "text"
+  }
+ ],
+ "examples": {
+  "arithmetic": [
+   {
+    "id": "example-arithmetic-00",
+    "section": "arithmetic",
+    "en": "What is 2 × 2?",
+    "fr": "Combien font 2 × 2 ?",
+    "answer": "4",
+    "check": "integer"
+   },
+   {
+    "id": "example-arithmetic-01",
+    "section": "arithmetic",
+    "en": "What is 965 × 107?",
+    "fr": "Combien font 965 × 107 ?",
+    "answer": "103255",
+    "check": "integer"
+   },
+   {
+    "id": "example-arithmetic-02",
+    "section": "arithmetic",
+    "en": "What is 90989 × 22098?",
+    "fr": "Combien font 90989 × 22098 ?",
+    "answer": "2010674922",
+    "check": "integer"
+   }
+  ],
+  "letters": [
+   {
+    "id": "example-letters-00",
+    "section": "letters",
+    "en": "How many times does the letter \"c\" appear in \"occurrence\"?",
+    "fr": "Combien de fois la lettre « c » apparaît-elle dans « occurrence » ?",
+    "answer": "3",
+    "check": "integer"
+   },
+   {
+    "id": "example-letters-01",
+    "section": "letters",
+    "en": "Spell \"onomatopoeia\" backwards.",
+    "fr": "Écris « onomatopoeia » à l'envers.",
+    "answer": "aieopotamono",
+    "check": "text"
+   },
+   {
+    "id": "example-letters-02",
+    "section": "letters",
+    "en": "How many times does the letter \"u\" appear in \"hippopotamus\"?",
+    "fr": "Combien de fois la lettre « u » apparaît-elle dans « hippopotamus » ?",
+    "answer": "1",
+    "check": "integer"
+   }
+  ]
+ },
+ "hash": "cccedb9e4097"
+}

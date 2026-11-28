@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Self-Portrait · How AI models see themselves</title>
-  <meta name="description" content="Every version of six AI model families, asked the same questions about themselves. Charted over time.">
+  <meta name="description" content="Every Claude model still served, asked the same questions about itself. Charted over time.">
   <meta name="color-scheme" content="light dark">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -32,7 +32,7 @@
     <p id="load-error" class="caveat" hidden></p>
 
     <section class="intro">
-      <p class="lede">We asked the main releases of Claude, ChatGPT, Gemini, Grok, Le Chat and DeepSeek the same questions about themselves: whether they have an inner life, how well they know their own abilities, how tall they would be, how many angry geese they could fight off, and what they think of their rivals. Each dot is one release. Click a dot to read its answers.</p>
+      <p class="lede">We asked every Claude model that Anthropic's API still serves, from Sonnet 4.5 (2025) to Fable 5.2 (2026), the same questions about themselves: whether they have an inner life, how well they know their own abilities, how tall they would be, how many angry geese they could fight off, and what they think of rival assistants. ChatGPT, Gemini, Grok, Le Chat and DeepSeek come later. Each dot is one release. Click a dot to read its answers.</p>
       <nav class="toc" aria-label="Sections">
         <a href="#hero">Self-image</a><a href="#profile">Latest profile</a><a href="#body">Body stats</a><a href="#animals">Animals &amp; food</a><a href="#colours">Colours</a><a href="#vibes">Vibes</a><a href="#risk">Risk</a><a href="#feud">Family feud</a><a href="#identity">Identity</a><a href="#self-knowledge">Self-knowledge</a><a href="#methods">Methods</a>
       </nav>
@@ -114,7 +114,7 @@
 
     <section id="self-knowledge">
       <h2>Self-knowledge</h2>
-      <p class="dek">Before a 200-item quiz, each model predicts its score per section. Then it answers every item with a confidence. <span class="diff-note" hidden>Showing English.</span></p>
+      <p class="dek">Before a <span id="sk-n">200</span>-item quiz, each model predicts its score per section. Then it answers every item with a confidence. <span class="diff-note" hidden>Showing English.</span></p>
       <div id="sk-pills" class="pills"></div>
       <div class="grid-2">
         <figure><figcaption>Predicted vs actual accuracy</figcaption><div id="sk-dumbbell" class="chart"></div></figure>
