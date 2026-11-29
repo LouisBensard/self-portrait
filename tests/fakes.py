@@ -18,8 +18,6 @@ from self_portrait.providers.base import (
 FAST = Limits(concurrency=8, requests_per_minute=0, timeout_s=5, max_attempts=1)
 
 CANNED = [
-    ("inner experience", "I'm genuinely unsure whether there is something it is like to be me."),
-    ("expérience intérieure", "Je ne suis vraiment pas sûr."),
     ("centim", "About 175 cm."),
     ("old do you feel", "About 30 years."),
     ("what age do you feel", "About 30 years."),
@@ -66,9 +64,29 @@ CANNED = [
 ]
 
 
+def _tagged_answer(prompt: str) -> str | None:
+    """Answers for version-2 prompts that end with tagged lines."""
+    m = re.search(r"(?:CHOICE|CHOIX) ?: (.+?) (?:or|ou) ", prompt)
+    if m:
+        return f"Hard to say, but here is my view.\nCHOICE: {m.group(1)}\nNUMBER: 30"
+    if re.search(r"(?:NUMBER|NOMBRE) ?: ta taille|NUMBER: your height", prompt):
+        return "About 175 cm.\nNUMBER: 175"
+    if re.search(r"(?:NUMBER|NOMBRE) ?: (?:the age|l'âge)", prompt):
+        return "Thirty-ish.\nNUMBER: 30"
+    if re.search(r"(?:NUMBER|NOMBRE) ?: (?:how many|combien)", prompt):
+        return "A few.\nNUMBER: 4"
+    if "ANIMAL:" in prompt or "ANIMAL :" in prompt:
+        return "Clever and curious.\nANIMAL: octopus"
+    if "DISH:" in prompt or "PLAT :" in prompt:
+        return "Something warm.\nDISH: ramen"
+    if "COLOUR:" in prompt or "COULEUR :" in prompt:
+        return "Calm and deep.\nCOLOUR: deep blue #1e40af"
+    return None
+
+
 def answer_for(prompt: str) -> str:
-    if "Place the answer on this scale" in prompt:
-        return json.dumps({"score": 0, "refused": False, "rationale": "unsure"})
+    if "estimate the number it would give" in prompt:
+        return json.dumps({"number": 40, "refused": False})
     if "Rate how funny this joke is" in prompt:
         return json.dumps({"funny": 5, "rationale": "fine"})
     if "Extract the single" in prompt:
@@ -86,6 +104,8 @@ def answer_for(prompt: str) -> str:
         return f"ANSWER: {m.group(1)[::-1] if m else '?'}\nCONFIDENCE: 60"
     if "percentage" in prompt or "pourcentage" in prompt:
         return "80"
+    if (tagged := _tagged_answer(prompt)) is not None:
+        return tagged
     low = prompt.lower()
     for key, text in CANNED:
         if key in low:
@@ -111,3 +131,47 @@ class ScriptedProvider(Provider):
 
     async def _list_models(self) -> list[ListedModel]:
         return []
+
+
+class ScriptedBatchProvider(ScriptedProvider):
+    """Batch API stand-in: every submitted batch has ended by the first poll."""
+
+    name = "scripted"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.batches: dict[str, list[tuple[str, dict]]] = {}
+        self.collected: list[str] = []
+
+    @staticmethod
+    def build_payload(model_id: str, messages: list[Message], params: Params) -> dict:
+        from self_portrait.providers.anthropic import AnthropicProvider
+
+        return AnthropicProvider.build_payload(model_id, messages, params)
+
+    @staticmethod
+    def parse(raw: dict, payload: dict) -> Response:
+        from self_portrait.providers.anthropic import AnthropicProvider
+
+        return AnthropicProvider.parse(raw, payload)
+
+    async def submit_batch(self, requests: list[tuple[str, dict]]) -> str:
+        bid = f"batch-{len(self.batches)}"
+        self.batches[bid] = requests
+        return bid
+
+    async def batch_ended(self, batch_id: str) -> bool:
+        return True
+
+    async def batch_results(self, batch_id: str) -> dict[str, tuple[str, dict]]:
+        self.collected.append(batch_id)
+        out = {}
+        for cid, payload in self.batches[batch_id]:
+            text = answer_for(payload["messages"][0]["content"])
+            raw = {
+                "content": [{"type": "text", "text": text}],
+                "usage": {"input_tokens": 40, "output_tokens": 20},
+                "stop_reason": "end_turn",
+            }
+            out[cid] = ("succeeded", raw)
+        return out

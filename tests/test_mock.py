@@ -8,7 +8,7 @@ TOP_LEVEL = {
     "models",
     "questions",
     "joke_topics",
-    "scale",
+    "scenario",
     "numeric",
     "categorical",
     "feud",
@@ -37,26 +37,26 @@ class TestMockResults:
         core = {m.key for m in load_core(registry)}
         assert {m["key"] for m in mock_results["models"]} == core
 
-    def test_every_core_model_has_scale_data(
+    def test_every_core_model_has_scenario_data(
         self, mock_results: dict, registry: list[Model]
     ) -> None:
         """Each core model gets results, so no line on the site has gaps from the mock."""
-        assert set(mock_results["scale"]) == {m.key for m in load_core(registry)}
+        assert set(mock_results["scenario"]) == {m.key for m in load_core(registry)}
 
-    def test_scale_means_in_range(self, mock_results: dict) -> None:
-        """Scale means and CIs stay on the −2..+2 scale, with lo <= mean <= hi."""
-        for per_q in mock_results["scale"].values():
+    def test_scenario_means_in_range(self, mock_results: dict) -> None:
+        """Scenario means and CIs stay on the 0-100 scale, with lo <= mean <= hi."""
+        for per_q in mock_results["scenario"].values():
             for block in per_q.values():
                 for lang in ("en", "fr"):
                     d = block[lang]
-                    if d["mean"] is None:
+                    if d["mean"] is None or d["ci"] is None:
                         continue
                     lo, hi = d["ci"]
-                    assert -2 <= lo <= d["mean"] <= hi <= 2
+                    assert 0 <= lo <= d["mean"] <= hi <= 100
 
     def test_three_sample_answers(self, mock_results: dict) -> None:
-        """Each scale cell carries at most three representative answers."""
-        for per_q in mock_results["scale"].values():
+        """Each scenario cell carries at most three representative answers."""
+        for per_q in mock_results["scenario"].values():
             for block in per_q.values():
                 assert len(block["en"]["samples"]) <= 3
 

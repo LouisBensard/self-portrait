@@ -100,6 +100,7 @@ class Model(BaseModel):
     reasoning: bool | None = None
     params: dict = {}  # sent with every call (provider-specific)
     nothink_params: dict | None = None  # for the -nothink variant: thinking off, or its minimum
+    think_params: dict | None = None  # thinking on, at the model's default level
     status: Status
     retired_on: date | None = None
     status_source: str | None = None

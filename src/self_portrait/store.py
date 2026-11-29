@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS calls (
   latency_s REAL,
   cost_usd REAL,
   error TEXT,                    -- NULL on success (a refusal is a success)
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'off'  -- thinking off | on
 );
 CREATE TABLE IF NOT EXISTS judgments (
   id TEXT PRIMARY KEY,
@@ -60,6 +61,18 @@ CREATE TABLE IF NOT EXISTS judgments (
 );
 CREATE TABLE IF NOT EXISTS superseded_calls AS
   SELECT *, '' AS reason, '' AS superseded_at FROM calls WHERE 0;
+CREATE TABLE IF NOT EXISTS superseded_judgments AS
+  SELECT *, '' AS reason, '' AS superseded_at FROM judgments WHERE 0;
+CREATE TABLE IF NOT EXISTS batches (
+  id TEXT PRIMARY KEY,           -- provider batch id
+  provider TEXT NOT NULL,
+  model_key TEXT NOT NULL,
+  specs TEXT NOT NULL,           -- JSON list of the planned call rows in this batch
+  reserved_usd REAL NOT NULL,    -- worst case reserved against the budget at submission
+  status TEXT NOT NULL,          -- submitted | collected
+  created_at TEXT NOT NULL,
+  collected_at TEXT
+);
 CREATE INDEX IF NOT EXISTS calls_model ON calls(model_key, kind);
 CREATE INDEX IF NOT EXISTS judgments_call ON judgments(call_id);
 """
@@ -89,6 +102,7 @@ CALL_COLUMNS = [
     "cost_usd",
     "error",
     "created_at",
+    "mode",
 ]
 JUDGMENT_COLUMNS = [
     "id",
@@ -123,6 +137,15 @@ class Store:
         self.db = sqlite3.connect(path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Add the mode column to databases created before thinking modes (2026-11-29)."""
+        for table in ("calls", "superseded_calls"):
+            cols = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
+            if "mode" not in cols:
+                self.db.execute(f"ALTER TABLE {table} ADD COLUMN mode TEXT NOT NULL DEFAULT 'off'")
+        self.db.commit()
 
     def close(self) -> None:
         self.db.close()
@@ -131,10 +154,22 @@ class Store:
         return {r[0] for r in self.db.execute("SELECT id FROM calls WHERE error IS NULL")}
 
     def supersede(self, where: str, args: tuple, reason: str) -> int:
-        """Move matching calls to superseded_calls (kept, never deleted) so a rerun asks again."""
+        """Move matching calls to superseded_calls, and their judgments to
+        superseded_judgments (kept, never deleted), so a rerun asks again and the new answers
+        are judged afresh (they reuse the same call ids)."""
         rows = self.db.execute(f"SELECT id FROM calls WHERE {where}", args).fetchall()
+        jcols = ",".join(JUDGMENT_COLUMNS)
+        in_calls = f"call_id IN (SELECT id FROM calls WHERE {where})"
         self.db.execute(
-            f"INSERT INTO superseded_calls SELECT *, ?, ? FROM calls WHERE {where}",
+            f"INSERT INTO superseded_judgments ({jcols}, reason, superseded_at) "
+            f"SELECT {jcols}, ?, ? FROM judgments WHERE {in_calls}",
+            (reason, now_iso(), *args),
+        )
+        self.db.execute(f"DELETE FROM judgments WHERE {in_calls}", args)
+        cols = ",".join(CALL_COLUMNS)
+        self.db.execute(
+            f"INSERT INTO superseded_calls ({cols}, reason, superseded_at) "
+            f"SELECT {cols}, ?, ? FROM calls WHERE {where}",
             (reason, now_iso(), *args),
         )
         self.db.execute(f"DELETE FROM calls WHERE {where}", args)
@@ -170,6 +205,30 @@ class Store:
     def judgments(self, valid_only: bool = True) -> list[sqlite3.Row]:
         q = "SELECT * FROM judgments" + (" WHERE valid = 1" if valid_only else "")
         return list(self.db.execute(q))
+
+    def save_batch(self, row: dict[str, Any]) -> None:
+        cols = ",".join(row)
+        self.db.execute(
+            f"INSERT OR REPLACE INTO batches ({cols}) VALUES ({','.join('?' * len(row))})",
+            list(row.values()),
+        )
+        self.db.commit()
+
+    def open_batches(self) -> list[sqlite3.Row]:
+        """Batches submitted but not collected yet (oldest first)."""
+        q = "SELECT * FROM batches WHERE status = 'submitted' ORDER BY created_at"
+        return list(self.db.execute(q))
+
+    def pending_ids(self) -> set[str]:
+        """Call ids inside submitted batches that are not collected yet."""
+        return {it["row"]["id"] for b in self.open_batches() for it in json.loads(b["specs"])}
+
+    def mark_collected(self, batch_id: str) -> None:
+        self.db.execute(
+            "UPDATE batches SET status = 'collected', collected_at = ? WHERE id = ?",
+            (now_iso(), batch_id),
+        )
+        self.db.commit()
 
     def spent(self) -> float:
         a = self.db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM calls").fetchone()[0]

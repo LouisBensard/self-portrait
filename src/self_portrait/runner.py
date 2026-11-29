@@ -82,7 +82,7 @@ class Runner:
 
     async def run(self, specs: list[CallSpec]) -> RunReport:
         report = RunReport(planned=len(specs))
-        done = self.store.done_ids()
+        done = self.store.done_ids() | self.store.pending_ids()  # pending: in an open batch
         todo = [s for s in specs if s.id not in done]
         report.skipped_done = len(specs) - len(todo)
         missing_price = sorted({s.model_key for s in todo if s.model_key not in self.prices})
@@ -118,7 +118,7 @@ class Runner:
             if spec.kind == "quiz"
             else self.settings.max_tokens.default
         )
-        extra, max_tokens = call_params(m, self.settings, base)
+        extra, max_tokens = call_params(m, self.settings, base, spec.mode)
         row = {**spec.row(), "provider": provider_name, "api_model_id": model_id}
         row["option_order"] = dumps(spec.option_order)
         try:

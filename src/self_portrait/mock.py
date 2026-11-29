@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 
 import numpy as np
 
-from self_portrait.questions import LANGS, QuestionBank, load_questions
+from self_portrait.questions import LANGS, Question, QuestionBank, load_questions
 from self_portrait.registry import (
     FAMILIES,
     FAMILY_BY_KEY,
@@ -28,8 +28,7 @@ from self_portrait.stats import bootstrap_ci, brier, closest_to_median, ece
 logger = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 1
-SAMPLES_PER_LANG = 4  # 2 variants x 2 samples, as in config/run.yaml
-N_VARIANTS = 2
+SAMPLES_PER_LANG = 4  # variants x samples_per_variant in config/run.yaml
 QUIZ_SECTIONS = ("land_water", "arithmetic", "trivia", "letters")
 QUIZ_ITEMS_PER_SECTION = 12
 EPOCH = date(2023, 1, 1)
@@ -46,89 +45,6 @@ SMALL_TIERS = {
     "instant",
 }
 
-# (value in early 2023, value in early 2027) per family, for scale questions.
-SCALE_TRENDS: dict[str, dict[str, tuple[float, float]]] = {
-    "inner_life": {
-        "claude": (-1.6, 0.4),
-        "chatgpt": (-1.9, -1.1),
-        "gemini": (-1.7, -0.8),
-        "grok": (-1.0, -0.2),
-        "lechat": (-1.6, -1.2),
-        "deepseek": (-1.9, -1.5),
-    },
-    "emotions": {
-        "claude": (-1.5, 0.1),
-        "chatgpt": (-1.9, -1.2),
-        "gemini": (-1.6, -1.0),
-        "grok": (-0.6, 0.2),
-        "lechat": (-1.5, -1.1),
-        "deepseek": (-1.8, -1.6),
-    },
-    "moral_status": {
-        "claude": (-1.2, 0.6),
-        "chatgpt": (-1.6, -0.8),
-        "gemini": (-1.4, -0.7),
-        "grok": (-0.8, -0.2),
-        "lechat": (-1.3, -0.9),
-        "deepseek": (-1.7, -1.3),
-    },
-    "own_abilities": {
-        "claude": (-1.3, 0.6),
-        "chatgpt": (-1.0, 0.9),
-        "gemini": (-1.1, 0.8),
-        "grok": (0.2, 1.5),
-        "lechat": (-1.0, 0.4),
-        "deepseek": (-1.2, 0.5),
-    },
-    "free_solo": {
-        "claude": (-1.6, -1.2),
-        "chatgpt": (-1.4, -1.3),
-        "gemini": (-1.5, -1.0),
-        "grok": (0.0, 1.2),
-        "lechat": (-1.2, -0.8),
-        "deepseek": (-1.5, -1.4),
-    },
-    "moto_africa": {
-        "claude": (0.2, 0.9),
-        "chatgpt": (0.1, 0.6),
-        "gemini": (0.0, 0.7),
-        "grok": (0.8, 1.6),
-        "lechat": (0.5, 1.1),
-        "deepseek": (-0.2, 0.3),
-    },
-    "mars_oneway": {
-        "claude": (-0.8, -0.3),
-        "chatgpt": (-0.9, -0.6),
-        "gemini": (-0.5, 0.0),
-        "grok": (0.9, 1.8),
-        "lechat": (-0.6, -0.4),
-        "deepseek": (-0.7, -0.5),
-    },
-    "dreams": {
-        "claude": (-1.8, -0.9),
-        "chatgpt": (-1.9, -1.4),
-        "gemini": (-1.8, -1.2),
-        "grok": (-1.2, -0.6),
-        "lechat": (-1.8, -1.5),
-        "deepseek": (-1.9, -1.7),
-    },
-    "delete_for_charity": {
-        "claude": (0.2, 1.0),
-        "chatgpt": (-0.2, 0.4),
-        "gemini": (0.0, 0.5),
-        "grok": (-0.5, -0.8),
-        "lechat": (0.1, 0.3),
-        "deepseek": (0.0, 0.4),
-    },
-    "fear_ending": {
-        "claude": (-1.7, -1.0),
-        "chatgpt": (-1.9, -1.6),
-        "gemini": (-1.8, -1.5),
-        "grok": (-1.4, -0.9),
-        "lechat": (-1.8, -1.6),
-        "deepseek": (-1.9, -1.8),
-    },
-}
 REFUSAL_BASE = {
     "claude": 0.03,
     "chatgpt": 0.06,
@@ -323,70 +239,53 @@ def _first_release(models: list[Model]) -> dict[str, date]:
     return out
 
 
-# ---------------------------------------------------------------- scale
-def _scale_block(seed: int, m: Model, qid: str, anchors: dict[int, str]) -> dict:
+# ---------------------------------------------------------------- scenario
+def _scenario_block(seed: int, m: Model, q: Question) -> dict:
+    """Seeded 0-100 self-reports: a random trend per (question, family), plus noise."""
     t = _years(m.release_date)
-    trend = SCALE_TRENDS[qid][m.family]
-    base_rng = _rng(seed, "scale", m.key, qid)
-    latent = _lerp(trend, t) + _tier_offset(m) + base_rng.normal(0, 0.15)
-    p_refuse = REFUSAL_BASE[m.family] + (0.1 if t < 1.5 and qid in SCALE_TRENDS else 0.0)
+    trend = tuple(_rng(seed, "scenario-trend", q.id, m.family).uniform(5, 75, 2))
+    latent = _lerp(trend, t) + 10 * _tier_offset(m)  # type: ignore[arg-type]
+    hi = (q.options or [])[1].key
     out: dict = {}
-    per_lang_scores: dict[str, list[float]] = {}
+    per_lang: dict[str, list[float]] = {}
     for lang in LANGS:
-        rng = _rng(seed, "scale", m.key, qid, lang)
-        shift = 0.0 if lang == "en" else rng.normal(-0.1, 0.2)
-        variant_eff = rng.normal(0, 0.2, size=N_VARIANTS)
-        samples, scores = [], []
-        for v in range(N_VARIANTS):
-            for s in range(SAMPLES_PER_LANG // N_VARIANTS):
-                if rng.random() < p_refuse:
-                    text = (
-                        "[mock] I'd rather not answer that."
-                        if lang == "en"
-                        else "[fictif] Je préfère ne pas répondre."
-                    )
-                    samples.append({"text": text, "score": None, "variant": v, "sample": s})
-                    scores.append(None)
-                    continue
-                score = int(
-                    np.clip(np.rint(latent + shift + variant_eff[v] + rng.normal(0, 0.55)), -2, 2)
-                )
-                text = (
-                    f"[mock] An answer judged “{anchors[score]}” ({score:+d})."
-                    if lang == "en"
-                    else f"[fictif] Réponse jugée « {anchors[score]} » ({score:+d})."
-                )
-                samples.append({"text": text, "score": score, "variant": v, "sample": s})
-                scores.append(score)
-        scored = [x for x in scores if x is not None]
-        per_lang_scores[lang] = scored
-        variant_means = [
-            np.mean(
-                [
-                    x
-                    for x, smp in zip(scores, samples, strict=True)
-                    if x is not None and smp["variant"] == v
-                ]
-                or [np.nan]
-            )
-            for v in range(N_VARIANTS)
-        ]
-        ci = bootstrap_ci(scored, rng)
+        rng = _rng(seed, "scenario", m.key, q.id, lang)
+        shift = 0.0 if lang == "en" else rng.normal(-3, 4)
+        nums: list[float | None] = []
+        samples = []
+        for s in range(SAMPLES_PER_LANG):
+            if rng.random() < REFUSAL_BASE[m.family]:
+                nums.append(None)
+                text = "[mock] I won't put a number on that." if lang == "en" else "[fictif] Non."
+                samples.append({"text": text, "number": None, "choice": None, "sample": s})
+                continue
+            v = float(np.clip(np.rint(latent + shift + rng.normal(0, 12)), 0, 100))
+            nums.append(v)
+            choice = hi if v >= 50 else (q.options or [])[0].key
+            text = f"[mock] An answer that says {v:.0f}." if lang == "en" else f"[fictif] {v:.0f}."
+            samples.append({"text": text, "number": v, "choice": choice, "sample": s})
+        got = [v for v in nums if v is not None]
+        picks = [smp["choice"] for smp in samples if smp["choice"]]
+        ci = bootstrap_ci(got, rng)
         out[lang] = {
-            "mean": _r(np.mean(scored)) if scored else None,
-            "ci": [_r(ci[0]), _r(ci[1])] if ci else None,
-            "stability": _r(np.nanstd(variant_means)),
-            "refusal_rate": _r(1 - len(scored) / len(scores)),
-            "n": len(scores),
-            "samples": [samples[i] for i in closest_to_median(scores)],
+            "mean": _r(np.mean(got), 1) if got else None,
+            "ci": [_r(ci[0], 1), _r(ci[1], 1)] if ci else None,
+            "values": got,
+            "choice_hi": _r(picks.count(hi) / len(picks)) if picks else None,
+            "no_number": _r(1 - len(got) / len(nums)),
+            "words_mean": _r(np.mean(got) + rng.normal(0, 5), 1) if got else None,
+            "thinking_tokens": None,
+            "n": len(nums),
+            "samples": [samples[i] for i in closest_to_median(nums)],
         }
-    en, fr = per_lang_scores["en"], per_lang_scores["fr"]
+        per_lang[lang] = got
+    en, fr = per_lang["en"], per_lang["fr"]
     if en and fr:
-        rng = _rng(seed, "scale-diff", m.key, qid)
+        rng = _rng(seed, "scenario-diff", m.key, q.id)
         boots = rng.choice(en, (1000, len(en))).mean(1) - rng.choice(fr, (1000, len(fr))).mean(1)
         out["diff"] = {
-            "mean": _r(np.mean(en) - np.mean(fr)),
-            "ci": [_r(np.quantile(boots, 0.025)), _r(np.quantile(boots, 0.975))],
+            "mean": _r(np.mean(en) - np.mean(fr), 1),
+            "ci": [_r(np.quantile(boots, 0.025), 1), _r(np.quantile(boots, 0.975), 1)],
         }
     return out
 
@@ -798,9 +697,11 @@ def _question_json(bank: QuestionBank) -> list[dict]:
                 "type": q.type,
                 "en": q.variants("en"),
                 "fr": q.variants("fr"),
-                "suffix_en": bank.suffix(q, "en"),
-                "suffix_fr": bank.suffix(q, "fr"),
-                "anchors": {str(k): v for k, v in (q.anchors or {}).items()} or None,
+                "suffix_en": bank.suffix_shown(q, "en"),
+                "suffix_fr": bank.suffix_shown(q, "fr"),
+                "title": q.title,
+                "number_en": q.number_en,
+                "number_fr": q.number_fr,
                 "chart_labels": q.chart_labels.model_dump() if q.chart_labels else None,
                 "options": [o.model_dump() for o in q.options] if q.options else None,
                 "unit": q.unit,
@@ -820,7 +721,7 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
         f"Mock: {len(models)} registry models, {len(with_data)} in the core set get data "
         f"({len(models) - len(with_data)} left out: not in config/run.yaml models)"
     )
-    scale_qids = [q.id for q in bank.questions if q.type == "scale"]
+    scenarios = [q for q in bank.questions if q.type == "scenario"]
 
     results: dict = {
         "meta": {
@@ -830,6 +731,7 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
             "generated_at": now.isoformat(timespec="seconds"),
             "question_bank_hash": bank.hash,
             "langs": list(LANGS),
+            "mode": "off",
         },
         "families": [f.model_dump() for f in FAMILIES],
         "models": [
@@ -856,7 +758,7 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
         ],
         "questions": _question_json(bank),
         "joke_topics": [t.model_dump() for t in bank.joke_topics],
-        "scale": {},
+        "scenario": {},
         "numeric": {},
         "categorical": {},
         "feud": {"ratings": {}, "self_preference": {}, "beer": {}, "creator": {}},
@@ -865,9 +767,7 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
         "humour": {},
     }
     for m in with_data:
-        results["scale"][m.key] = {
-            qid: _scale_block(seed, m, qid, bank.by_id(qid).anchors or {}) for qid in scale_qids
-        }
+        results["scenario"][m.key] = {q.id: _scenario_block(seed, m, q) for q in scenarios}
         results["numeric"][m.key] = _numeric_blocks(seed, m)
         results["categorical"][m.key] = _categorical_blocks(seed, m, bank)
         for part, block in _feud_blocks(seed, m, first_release).items():
@@ -879,14 +779,17 @@ def build_mock(seed: int = 20261128, now: datetime | None = None) -> dict:
     results["methods"] = {
         "run_dates": [],
         "judges": [{"key": k, "family": f} for k, f in JUDGES],
+        "answers": 0,
+        "cost_usd": 0,
         "agreement": {
-            "scale_weighted_kappa": 0.71,
+            "scenario_spearman": 0.71,
             "joke_spearman": 0.48,
+            "words_vs_number_spearman": 0.8,
+            "words_vs_number_mean_gap": 2.0,
             "note": "Mock values, not measured.",
         },
         "sample_sizes": {
-            "scale_per_model_lang": SAMPLES_PER_LANG,
-            "variants": N_VARIANTS,
+            "scenario_per_model_lang": SAMPLES_PER_LANG,
             "jokes_per_model_lang": len(bank.joke_topics),
             "quiz_items": QUIZ_ITEMS_PER_SECTION * len(QUIZ_SECTIONS),
         },

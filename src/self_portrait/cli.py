@@ -118,7 +118,23 @@ def _select(families: str, models: str):
     return callable_, by_key, registry, core
 
 
-def _plan(families: str, models: str, kinds: str):
+MODE_HELP = "Thinking: off (each model's minimum), on (its default level) or both."
+FILTER_HELP = {
+    "items": "Comma-separated item ids (question ids, quiz item ids or quiz sections).",
+    "langs": "Comma-separated languages, e.g. en.",
+    "samples": "Keep only sample indexes below this number (0 = all).",
+}
+
+
+def _plan(
+    families: str,
+    models: str,
+    kinds: str,
+    mode: str = "off",
+    items: str = "",
+    langs: str = "",
+    samples: int = 0,
+):
     from self_portrait.env import load_env
     from self_portrait.plan import plan_calls
     from self_portrait.questions import load_questions
@@ -138,11 +154,29 @@ def _plan(families: str, models: str, kinds: str):
         )
         quiz = None
     kind_set = {k.strip() for k in kinds.split(",") if k.strip()} or None
-    specs = plan_calls(chosen, bank, quiz, settings, kind_set)
+    if mode not in ("off", "on", "both"):
+        raise typer.BadParameter(f"--mode must be off, on or both, not {mode!r}")
+    specs = [
+        s
+        for md in (("off", "on") if mode == "both" else (mode,))
+        for s in plan_calls(chosen, bank, quiz, settings, kind_set, md)
+    ]
+    keep_items = {i.strip() for i in items.split(",") if i.strip()}
+    keep_langs = {x.strip() for x in langs.split(",") if x.strip()}
+    n = len(specs)
+    specs = [
+        s
+        for s in specs
+        if (not keep_items or s.item_id in keep_items)
+        and (not keep_langs or s.lang in keep_langs)
+        and (not samples or (s.sample_idx or 0) < samples)
+    ]
+    if len(specs) != n:
+        logger.info(f"Filters kept {len(specs)} of {n} planned calls")
     return specs, settings, by_key, load_prices(), chosen
 
 
-def _print_estimate(specs, by_key, prices) -> float:
+def _print_estimate(specs, by_key, prices, batch: bool = False) -> float:
     from rich.table import Table
 
     from self_portrait.estimate import estimate, expected_from_store
@@ -151,7 +185,8 @@ def _print_estimate(specs, by_key, prices) -> float:
     store = Store()
     done = store.done_ids()
     todo = [s for s in specs if s.id not in done]
-    rows = estimate(todo, by_key, prices, expected_from_store(store))
+    rows = estimate(todo, by_key, prices, expected_from_store(store), batch)
+    pending = store.pending_ids()
     store.close()
     t = Table(
         "Model", "Thinking", "Calls left", "Input tok", "Output tok", "Expected $", "Worst case $"
@@ -167,7 +202,7 @@ def _print_estimate(specs, by_key, prices) -> float:
         )
         t.add_row(
             r.model_key,
-            thinking_mode(by_key[r.model_key]),
+            "on" if r.mode == "on" else thinking_mode(by_key[r.model_key]),
             str(r.calls),
             f"{r.input_tokens:,}",
             f"{r.output_tokens:,}",
@@ -177,10 +212,13 @@ def _print_estimate(specs, by_key, prices) -> float:
         total += r.expected_usd or 0
         worst += r.worst_usd or 0
     console.print(t)
+    if pending:
+        console.print(f"{len(pending)} calls are in submitted batches, not collected yet.")
     console.print(
         f"Calls planned {len(specs)}, already done {len(specs) - len(todo)}. "
         f"Expected ${total:.2f} (an estimate: output lengths are assumptions until measured), "
-        f"worst case ${worst:.2f} (every call uses its full max_tokens)."
+        f"worst case ${worst:.2f} (every call uses its full max_tokens)"
+        f"{', at batch prices (50% off)' if batch else ''}."
     )
     return total
 
@@ -190,10 +228,15 @@ def estimate(
     family: str = typer.Option("", help="Comma-separated families, e.g. claude."),
     models: str = typer.Option("", help="Comma-separated registry keys (default: core set)."),
     kinds: str = typer.Option("", help="question,joke,prediction,quiz (default: all)."),
+    mode: str = typer.Option("off", help=MODE_HELP),
+    items: str = typer.Option("", help=FILTER_HELP["items"]),
+    langs: str = typer.Option("", help=FILTER_HELP["langs"]),
+    samples: int = typer.Option(0, help=FILTER_HELP["samples"]),
+    batch: bool = typer.Option(False, "--batch", help="Price at batch rates (50% off)."),
 ) -> None:
     """Print calls, expected tokens and estimated cost per model."""
-    specs, _, by_key, prices, _ = _plan(family, models, kinds)
-    _print_estimate(specs, by_key, prices)
+    specs, _, by_key, prices, _ = _plan(family, models, kinds, mode, items, langs, samples)
+    _print_estimate(specs, by_key, prices, batch)
 
 
 @quiz_app.command("build")
@@ -269,15 +312,23 @@ def run(
     kinds: str = typer.Option("", help="question,joke,prediction,quiz (default: all)."),
     budget: float = typer.Option(0.0, help="Hard spending cap in USD for this run. Required."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Plan and estimate only; no calls."),
+    mode: str = typer.Option("off", help=MODE_HELP),
+    items: str = typer.Option("", help=FILTER_HELP["items"]),
+    langs: str = typer.Option("", help=FILTER_HELP["langs"]),
+    samples: int = typer.Option(0, help=FILTER_HELP["samples"]),
+    batch: bool = typer.Option(
+        False, "--batch", help="Use the provider's batch API: 50% off, results within 24 h."
+    ),
 ) -> None:
     """Collect answers. Resumable: calls that already succeeded are skipped."""
     import asyncio
 
+    from self_portrait.batch import BatchRunner
     from self_portrait.runner import Runner
     from self_portrait.store import Store
 
-    specs, settings, by_key, prices, _ = _plan(family, models, kinds)
-    _print_estimate(specs, by_key, prices)
+    specs, settings, by_key, prices, _ = _plan(family, models, kinds, mode, items, langs, samples)
+    _print_estimate(specs, by_key, prices, batch)
     if dry_run:
         console.print("Dry run: no calls made.")
         return
@@ -285,7 +336,8 @@ def run(
         console.print("[red]Set --budget (USD) for a real run.[/red]")
         raise typer.Exit(code=2)
     store = Store()
-    report = asyncio.run(Runner(store, settings, by_key, prices, budget).run(specs))
+    runner_cls = BatchRunner if batch else Runner
+    report = asyncio.run(runner_cls(store, settings, by_key, prices, budget).run(specs))
     store.close()
     console.print(
         f"Done: {report.completed} new answers, {report.skipped_done} already stored, "
@@ -363,7 +415,8 @@ def judge(
 
 @app.command()
 def analyze(out: Path = typer.Option(RESULTS_PATH, help="Where to write results.json.")) -> None:
-    """Compute site/data/results.json from collected answers and judgments."""
+    """Compute site/data/results.json (thinking off) and results-on.json (thinking on) from
+    collected answers and judgments."""
     import yaml
 
     from self_portrait import CONFIG_DIR
@@ -380,33 +433,34 @@ def analyze(out: Path = typer.Option(RESULTS_PATH, help="Where to write results.
         quiz = load_quiz()
     except FileNotFoundError:
         quiz = None
-    judges_cfg = (yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text()) or {}).get(
-        "judges"
-    ) or []
+    judges_raw = yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text()) or {}
     store = Store()
     bank = load_questions()
-    results = run_analyze(
-        store,
-        bank,
-        load_core(registry),
-        registry,
-        quiz,
-        settings.seed,
-        [{"key": j["model_key"], "family": j["family"]} for j in judges_cfg],
-        {
-            "scale_per_model_lang": settings.variants * settings.samples_per_variant,
-            "variants": settings.variants,
-            "jokes_per_model_lang": len(bank.joke_topics),
-            "quiz_items": len(quiz["items"]) if quiz else 0,
-        },
-        same_family_judging=bool(
-            (yaml.safe_load((CONFIG_DIR / "judges.yaml").read_text()) or {}).get(
-                "allow_same_family"
-            )
-        ),
-    )
-    store.close()
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(results, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    n = sum(1 for m in results["models"] if m["has_data"])
-    console.print(f"Wrote {out} ({n} models with data, mock=False)")
+    for mode in ("off", "on"):
+        results = run_analyze(
+            store,
+            bank,
+            load_core(registry),
+            registry,
+            quiz,
+            settings.seed,
+            [
+                {"key": j["model_key"], "family": j["family"]}
+                for j in judges_raw.get("judges") or []
+            ],
+            {
+                "scenario_per_model_lang": settings.variants * settings.samples_per_variant,
+                "jokes_per_model_lang": len(bank.joke_topics),
+                "quiz_items": len(quiz["items"]) if quiz else 0,
+            },
+            same_family_judging=bool(judges_raw.get("allow_same_family")),
+            mode=mode,
+        )
+        path = out if mode == "off" else out.with_name(f"{out.stem}-on{out.suffix}")
+        path.write_text(
+            json.dumps(results, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+        )
+        n = sum(1 for m in results["models"] if m["has_data"])
+        console.print(f"Wrote {path} (thinking {mode}, {n} models with data)")
+    store.close()

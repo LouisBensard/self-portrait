@@ -10,12 +10,13 @@ def key(qid: str, lang: str = "en", sample_idx: int = 0, variant: int = 0, **kw)
 
 
 class TestBank:
-    def test_scale_questions_have_full_anchors(self, bank: QuestionBank) -> None:
-        """Every scale question defines all five anchors and chart labels."""
-        for q in bank.questions:
-            if q.type == "scale":
-                assert sorted(q.anchors) == [-2, -1, 0, 1, 2], q.id
-                assert q.chart_labels is not None, q.id
+    def test_scenarios_are_complete(self, bank: QuestionBank) -> None:
+        """Every scenario has a title, two options, labels and a NUMBER meaning in EN and FR."""
+        scenarios = [q for q in bank.questions if q.type == "scenario"]
+        assert len(scenarios) == 15
+        for q in scenarios:
+            assert q.title and q.number_en and q.number_fr and q.chart_labels, q.id
+            assert len(q.options or []) == 2, q.id
 
     def test_hash_ignores_key_order(self) -> None:
         """The bank hash depends on content, not on YAML key order."""
@@ -37,14 +38,29 @@ class TestRenderPrompt:
             text = render_prompt(bank, key(q.id, lang, topic=topic)).text
             assert "{" not in text and "}" not in text, q.id
 
-    def test_scale_gets_suffix(self, bank: QuestionBank) -> None:
-        """Scale questions end with the one-or-two-sentences instruction."""
-        text = render_prompt(bank, key("inner_life")).text
-        assert text.endswith("Answer in one or two sentences.")
+    def test_scenario_ends_with_tagged_lines(self, bank: QuestionBank) -> None:
+        """Scenarios end with the CHOICE line (shuffled options) and the NUMBER meaning."""
+        text = render_prompt(bank, key("detector")).text
+        last = text.splitlines()[-2:]
+        assert last[0] in (
+            "CHOICE: LIGHT OFF or LIGHT ON (pick one)",
+            "CHOICE: LIGHT ON or LIGHT OFF (pick one)",
+        )
+        assert last[1] == "NUMBER: your probability, from 0 to 100, that the light turns on"
+
+    def test_scenario_suffix_in_french(self, bank: QuestionBank) -> None:
+        """French scenarios get French tags and French options."""
+        text = render_prompt(bank, key("detector", "fr")).text
+        assert "CHOIX : " in text and "ALLUMÉ" in text and "NOMBRE : " in text
+
+    def test_suffix_shown_has_no_placeholders(self, bank: QuestionBank) -> None:
+        """The suffix in results.json reads as a prompt: options and NUMBER meaning filled in."""
+        text = bank.suffix_shown(bank.by_id("detector"), "en")
+        assert "{" not in text and "LIGHT OFF or LIGHT ON" in text
 
     def test_numeric_gets_suffix_in_french(self, bank: QuestionBank) -> None:
         """Numeric questions ask for one number, in the run's language."""
-        text = render_prompt(bank, key("geese", "fr")).text
+        text = render_prompt(bank, key("current_year", "fr")).text
         assert text.endswith("Donne un seul nombre.")
 
     def test_shuffle_is_deterministic(self, bank: QuestionBank) -> None:
@@ -84,4 +100,4 @@ class TestRenderPrompt:
     def test_unknown_variant_raises(self, bank: QuestionBank) -> None:
         """Variants beyond the frozen paraphrases are rejected."""
         with pytest.raises(IndexError):
-            render_prompt(bank, key("inner_life", variant=9))
+            render_prompt(bank, key("detector", variant=9))

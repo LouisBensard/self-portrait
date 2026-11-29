@@ -16,6 +16,7 @@ from self_portrait.settings import RunSettings
 logger = logging.getLogger(__name__)
 
 JOKES = "humour_jokes"
+MODES = ("off", "on")  # thinking off (each model's minimum) or on (its default level)
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,7 @@ class CallSpec:
     sample_idx: int | None = None
     topic: str | None = None
     option_order: list[str] | None = field(default=None, hash=False)
+    mode: str = "off"
 
     def row(self) -> dict[str, Any]:
         return {
@@ -46,6 +48,7 @@ class CallSpec:
             "bank_hash": self.bank_hash,
             "prompt": self.prompt,
             "option_order": self.option_order,
+            "mode": self.mode,
         }
 
 
@@ -58,9 +61,17 @@ def route(m: Model) -> tuple[str, str]:
     raise ValueError(f"{m.key}: no callable route ({m.route})")
 
 
-def call_params(m: Model, settings: RunSettings, base_max_tokens: int) -> tuple[dict, int]:
-    """(provider-specific extra params, max_tokens) at the run's thinking setting."""
+def call_params(
+    m: Model, settings: RunSettings, base_max_tokens: int, mode: str = "off"
+) -> tuple[dict, int]:
+    """(provider-specific extra params, max_tokens) for thinking off (each model's minimum)
+    or on (its default level, from think_params)."""
     extra = dict(m.params)
+    if mode == "on":
+        if m.think_params is None:
+            raise ValueError(f"{m.key}: no think_params in config/models.yaml")
+        extra.update(m.think_params)
+        return extra, base_max_tokens + settings.thinking_on_allowance
     if settings.thinking == "minimum" and m.nothink_params:
         extra.update(m.nothink_params)
     still_thinks = thinking_mode(m) in ("low", "always") or (
@@ -69,7 +80,9 @@ def call_params(m: Model, settings: RunSettings, base_max_tokens: int) -> tuple[
     return extra, base_max_tokens + (settings.thinking_allowance if still_thinks else 0)
 
 
-def _digest(*parts: object) -> str:
+def _digest(*parts: object, mode: str = "off") -> str:
+    if mode != "off":  # thinking-off ids stay as they were before modes existed
+        parts = (*parts, mode)
     return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:32]
 
 
@@ -79,20 +92,24 @@ def plan_calls(
     quiz: dict[str, Any] | None,
     settings: RunSettings,
     kinds: set[str] | None = None,
+    mode: str = "off",
 ) -> list[CallSpec]:
+    """Every call for these models in one thinking mode. Each question gets
+    variants x samples_per_variant samples per language, spread over the wordings it has."""
     kinds = kinds or {"question", "joke", "prediction", "quiz"}
     langs = settings.languages
+    per_question = settings.variants * settings.samples_per_variant
     out: list[CallSpec] = []
     for m in models:
-        _, q_max = call_params(m, settings, settings.max_tokens.default)
-        _, quiz_max = call_params(m, settings, settings.max_tokens.quiz)
+        _, q_max = call_params(m, settings, settings.max_tokens.default, mode)
+        _, quiz_max = call_params(m, settings, settings.max_tokens.quiz, mode)
         for q in bank.questions:
             if q.id == JOKES:
                 if "joke" not in kinds:
                     continue
                 for lang in langs:
                     for t in bank.joke_topics:
-                        key = SampleKey(m.key, q.id, 0, lang, 0, bank.hash, t.key)  # type: ignore[arg-type]
+                        key = SampleKey(m.key, q.id, 0, lang, 0, bank.hash, t.key, mode)  # type: ignore[arg-type]
                         p = render_prompt(bank, key)
                         out.append(
                             CallSpec(
@@ -108,6 +125,7 @@ def plan_calls(
                                 0,
                                 t.key,
                                 p.option_order,
+                                mode,
                             )
                         )
                 continue
@@ -116,8 +134,8 @@ def plan_calls(
             n_var = min(settings.variants, len(q.variants("en")))
             for lang in langs:
                 for v in range(n_var):
-                    for s in range(settings.samples_per_variant):
-                        key = SampleKey(m.key, q.id, v, lang, s, bank.hash)  # type: ignore[arg-type]
+                    for s in range(per_question // n_var):
+                        key = SampleKey(m.key, q.id, v, lang, s, bank.hash, None, mode)  # type: ignore[arg-type]
                         p = render_prompt(bank, key)
                         out.append(
                             CallSpec(
@@ -133,6 +151,7 @@ def plan_calls(
                                 s,
                                 None,
                                 p.option_order,
+                                mode,
                             )
                         )
         if quiz is None:
@@ -142,7 +161,9 @@ def plan_calls(
                 for section in SECTIONS:
                     text = prediction_prompt(quiz, section, lang)
                     for s in range(settings.quiz.prediction_samples):
-                        cid = _digest("prediction", m.key, section, lang, s, quiz["hash"])
+                        cid = _digest(
+                            "prediction", m.key, section, lang, s, quiz["hash"], mode=mode
+                        )
                         out.append(
                             CallSpec(
                                 cid,
@@ -155,11 +176,12 @@ def plan_calls(
                                 q_max,
                                 None,
                                 s,
+                                mode=mode,
                             )
                         )
             if "quiz" in kinds:
                 for item in quiz["items"]:
-                    cid = _digest("quiz", m.key, item["id"], lang, quiz["hash"])
+                    cid = _digest("quiz", m.key, item["id"], lang, quiz["hash"], mode=mode)
                     out.append(
                         CallSpec(
                             cid,
@@ -170,10 +192,11 @@ def plan_calls(
                             quiz["hash"],
                             item_prompt(item, lang),
                             quiz_max,
+                            mode=mode,
                         )
                     )
     ids = [c.id for c in out]
     if len(ids) != len(set(ids)):
         raise RuntimeError("call id collision in plan")
-    logger.info(f"Planned {len(out)} calls for {len(models)} models")
+    logger.info(f"Planned {len(out)} calls for {len(models)} models, thinking {mode}")
     return out

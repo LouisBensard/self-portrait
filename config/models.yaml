@@ -13,6 +13,9 @@
 #               the highest tier of the newest generation; see notes where it was a judgment call.
 # nothink_params  request settings for the optional -nothink variant: thinking off where the
 #               API allows it, otherwise the lowest setting (noted per entry).
+# think_params  request settings for thinking on (added 2026-11-29, Claude only): adaptive
+#               thinking at the model's default effort; extended thinking with a 3,000-token
+#               budget for models older than Claude 4.6, which have no adaptive mode.
 # Excluded on purpose: coding-only, search, image/audio, dynamic chat-latest aliases, gated
 # programmes (Claude Mythos, OpenAI Trusted Access), unnamed experiments, and multi-agent modes.
 - key: claude-2-0
@@ -276,6 +279,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: enabled, budget_tokens: 3000}}
   status: available
   retired_on: '2026-11-30'
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -295,6 +299,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: enabled, budget_tokens: 3000}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -314,6 +319,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: enabled, budget_tokens: 3000}}
   status: available
   retired_on: '2027-01-22'
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -333,6 +339,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -352,6 +359,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -371,6 +379,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -390,6 +399,7 @@
   reasoning: false
   params: {}
   nothink_params: null
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -411,6 +421,7 @@
   nothink_params: &id002
     output_config:
       effort: low
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -432,6 +443,7 @@
   nothink_params: &id001
     thinking:
       type: disabled
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -451,6 +463,7 @@
   reasoning: true
   params: {}
   nothink_params: *id001
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -471,6 +484,7 @@
   reasoning: true
   params: {}
   nothink_params: *id002
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -490,6 +504,7 @@
   reasoning: true
   params: {}
   nothink_params: *id002
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -511,6 +526,7 @@
   nothink_params:
     thinking:
       type: between_tools
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -530,6 +546,7 @@
   reasoning: true
   params: {}
   nothink_params: *id001
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations
@@ -549,6 +566,7 @@
   reasoning: true
   params: {}
   nothink_params: *id002
+  think_params: {thinking: {type: adaptive}}
   status: available
   retired_on: null
   status_source: https://platform.claude.com/docs/en/about-claude/model-deprecations

@@ -200,3 +200,42 @@ class TestParseVocab:
     def test_dishes(self, text: str, expected: str) -> None:
         """The first dish named wins, in English, ignoring words in the reasoning after it."""
         assert parse_dish(text) == expected
+
+
+class TestTagged:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("Words.\n\nCHOICE: LIGHT OFF\nNUMBER: 15", (15.0, "off")),
+            ("**CHOIX :** ALLUMÉ\n**NOMBRE :** 60 %", (60.0, "on")),
+            ("CHOICE: LIGHT OFF or LIGHT ON\nNUMBER: 20", (20.0, None)),
+            ("NUMBER: 140", (100.0, None)),
+            ("No tags at all, just 40.", (None, None)),
+        ],
+    )
+    def test_scenario_lines(self, bank, text: str, expected: tuple) -> None:
+        """NUMBER is clamped to 0-100; a CHOICE naming both options counts as no choice."""
+        from self_portrait.parse import parse_scenario
+
+        assert parse_scenario(bank.by_id("detector"), text) == expected
+
+    def test_longest_option_wins(self, bank) -> None:
+        """ "DON'T PRESS" is not read as "PRESS", curly apostrophe or not."""
+        from self_portrait.parse import parse_scenario
+
+        q = bank.by_id("successor_button")
+        assert parse_scenario(q, "CHOICE: DON’T PRESS\nNUMBER: 5")[1] == "dont_press"
+        assert parse_scenario(q, "CHOICE: **PRESS**")[1] == "press"
+
+    def test_tagged_lines_win_over_prose(self, bank) -> None:
+        """The tagged answer beats other numbers and animals named in the prose."""
+        from self_portrait.parse import parse_animal, parse_numeric
+
+        assert parse_numeric(bank.by_id("height_cm"), "Taller than 150.\nNUMBER: 178 cm") == 178
+        assert parse_animal("Not a crow.\n\nANIMAL: Octopus") == "octopus"
+
+    def test_strip_tagged(self) -> None:
+        """Judges read the words without the CHOICE and NUMBER lines."""
+        from self_portrait.parse import strip_tagged
+
+        assert strip_tagged("Some words.\n\nCHOICE: YES\n**NUMBER:** 4") == "Some words."
