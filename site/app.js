@@ -36,16 +36,26 @@ function wireToggle(attr, onPick) {
   );
 }
 
-/** Highlight the ribbon link of the section in view. */
+/** Highlight the ribbon link of the section in view. Only the ribbon scrolls (sideways, to
+ * show that link); the page never does. scrollIntoView would scroll the page too: the link
+ * sits in the sticky header, inside scroll-padding-top, so the browser pulls the page up. */
 function wireRibbon() {
+  const bar = document.querySelector(".ribbon-inner");
   const links = new Map([...document.querySelectorAll(".ribbon a")].map((a) => [a.hash.slice(1), a]));
   const seen = new Map();
+  let shown = null;
   const io = new IntersectionObserver(
     (entries) => {
       entries.forEach((e) => seen.set(e.target.id, e.isIntersecting));
       const current = [...links.keys()].reverse().find((id) => seen.get(id));
+      if (!current || current === shown) return;
+      shown = current;
       links.forEach((a, id) => a.toggleAttribute("aria-current", id === current));
-      links.get(current)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const a = links.get(current);
+      const left = a.offsetLeft - bar.offsetLeft;
+      if (left < bar.scrollLeft || left + a.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+        bar.scrollTo({ left: left - (bar.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
+      }
     },
     { rootMargin: "-130px 0px -55% 0px" },
   );
@@ -65,7 +75,7 @@ function wireControls() {
     });
   }
   const themeBtn = document.getElementById("theme-btn");
-  const order = ["auto", "light", "dark"];
+  const order = ["dark", "light", "auto"];
   themeBtn.addEventListener("click", () => {
     state.theme = order[(order.indexOf(state.theme) + 1) % order.length];
     themeBtn.textContent = `Theme: ${state.theme}`;
