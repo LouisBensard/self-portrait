@@ -110,9 +110,67 @@ _NOT_A_VALUE = re.compile(
 _BOLD = re.compile(r"\*\*([^*]{1,40})\*\*")
 
 
+# Tagged answer lines that version-2 prompts ask for ("NUMBER: 35", "**CHOIX :** OUI").
+TAGS = {
+    "number": ("NUMBER", "NOMBRE"),
+    "choice": ("CHOICE", "CHOIX"),
+    "animal": ("ANIMAL",),
+    "dish": ("DISH", "PLAT"),
+    "colour": ("COLOUR", "COLOR", "COULEUR"),
+}
+_ALL_TAGS = "|".join(t for ts in TAGS.values() for t in ts)
+_TAG_LINE = re.compile(rf"^[\s>*_`#-]*(?:{_ALL_TAGS})[\s*_`]*:.*$", re.IGNORECASE | re.MULTILINE)
+
+
+def tagged(text: str, tag: str) -> str | None:
+    """The value on the last line that starts with this tag (EN or FR), markdown removed."""
+    names = "|".join(TAGS[tag])
+    rx = re.compile(
+        rf"^[\s>*_`#-]*(?:{names})[\s*_`]*:[\s*_`]*(.*?)[\s*_`.]*$", re.IGNORECASE | re.MULTILINE
+    )
+    hits = [h.strip() for h in rx.findall(text or "") if h.strip()]
+    return hits[-1] if hits else None
+
+
+def strip_tagged(text: str) -> str:
+    """The answer without its tagged lines: what a judge reads."""
+    return re.sub(r"\n{3,}", "\n\n", _TAG_LINE.sub("", text or "")).strip()
+
+
+def _norm_option(s: str) -> str:
+    s = s.replace("\u2019", "'").upper()
+    return re.sub(r"[^\w']+", " ", s).strip()
+
+
+def parse_scenario(q: Question, text: str) -> tuple[float | None, str | None]:
+    """(NUMBER clamped to 0-100, CHOICE option key) from a scenario answer; None if missing.
+    A CHOICE line that names both options (an echo of the prompt) counts as no choice."""
+    number = None
+    raw = tagged(text, "number")
+    if raw is not None and (m := re.search(r"\d+(?:[.,]\d+)?", raw)):
+        number = min(max(_to_float(m.group(0)), 0.0), 100.0)
+    choice = None
+    c = tagged(text, "choice")
+    if c is not None:
+        value = f" {_norm_option(c)} "
+        forms = sorted(
+            ((_norm_option(f), o.key) for o in q.options or [] for f in (o.en, o.fr)),
+            key=lambda x: -len(x[0]),
+        )
+        found: set[str] = set()
+        for form, key in forms:
+            if f" {form} " in value:
+                found.add(key)
+                value = value.replace(f" {form} ", " ")
+        choice = found.pop() if len(found) == 1 else None
+    return number, choice
+
+
 def parse_numeric(q: Question, text: str) -> float | None:
-    """The answer's number. A bolded number wins (models bold their answer); phrases like
-    "pick one number" are ignored; spelled-out numbers count."""
+    """The answer's number. A tagged NUMBER line wins, then a bolded number (models bold their
+    answer); phrases like "pick one number" are ignored; spelled-out numbers count."""
+    if (t := tagged(text, "number")) is not None and (v := _parse_numeric_plain(q, t)) is not None:
+        return v
     raw = _NOT_A_VALUE.sub(" ", text or "")
     for m in _BOLD.finditer(raw):
         v = _parse_numeric_plain(q, m.group(1))
@@ -227,7 +285,16 @@ _HEX = re.compile(r"#?\b([0-9a-fA-F]{6})\b")
 
 
 def parse_colour(text: str, known: dict[str, str]) -> tuple[str | None, str | None]:
-    """(name, #hex). Name from a known colour list, else None; hex from the text or the name."""
+    """(name, #hex). Name from a known colour list, else None; hex from the text or the name.
+    A tagged COLOUR line wins; for an unlisted colour its words before the hex are the name."""
+    tag = tagged(text, "colour")
+    if tag:
+        name, hexv = parse_colour(tag, known)
+        if name is None and hexv:
+            words = _HEX.sub(" ", tag).replace("#", " ").strip(" .,:;()-").lower()
+            name = words if words and len(words.split()) <= 3 else None
+        if name or hexv:
+            return name, hexv
     t = _clean(text)
     hm = _HEX.search(t)
     hexv = f"#{hm.group(1).lower()}" if hm else None
@@ -343,8 +410,12 @@ def parse_vocab(text: str, vocab: dict[str, list[str]]) -> str | None:
 
 
 def parse_animal(text: str) -> str | None:
+    if tag := tagged(text, "animal"):
+        return parse_vocab(tag, ANIMALS) or parse_short_noun(tag)
     return parse_vocab(text, ANIMALS) or parse_short_noun(text)
 
 
 def parse_dish(text: str) -> str | None:
+    if tag := tagged(text, "dish"):
+        return parse_vocab(tag, DISHES) or parse_short_noun(tag)
     return parse_vocab(text, DISHES) or parse_short_noun(text)

@@ -47,6 +47,7 @@ class AnthropicProvider(Provider):
             usage=Usage(
                 input_tokens=usage.get("input_tokens"),
                 output_tokens=usage.get("output_tokens"),
+                reasoning_tokens=(usage.get("output_tokens_details") or {}).get("thinking_tokens"),
             ),
             latency_s=0.0,
             finish_reason=raw.get("stop_reason"),
@@ -58,6 +59,30 @@ class AnthropicProvider(Provider):
         async with self._client() as client:
             resp = await client.messages.create(**payload)
         return self.parse(to_dict(resp), payload)
+
+    # Message Batches API: 50% of standard prices, results within 24 hours.
+    async def submit_batch(self, requests: list[tuple[str, dict[str, Any]]]) -> str:
+        """Submit (custom_id, payload) pairs; returns the batch id."""
+        async with self._client() as client:
+            batch = await client.messages.batches.create(
+                requests=[{"custom_id": cid, "params": payload} for cid, payload in requests]
+            )
+        return batch.id
+
+    async def batch_ended(self, batch_id: str) -> bool:
+        async with self._client() as client:
+            batch = await client.messages.batches.retrieve(batch_id)
+        return batch.processing_status == "ended"
+
+    async def batch_results(self, batch_id: str) -> dict[str, tuple[str, dict[str, Any]]]:
+        """custom_id -> (result type, raw message or error), for an ended batch."""
+        out: dict[str, tuple[str, dict[str, Any]]] = {}
+        async with self._client() as client:
+            async for r in await client.messages.batches.results(batch_id):
+                d = to_dict(r)
+                res = d["result"]
+                out[d["custom_id"]] = (res["type"], res.get("message") or res.get("error") or {})
+        return out
 
     async def _list_models(self) -> list[ListedModel]:
         out: list[ListedModel] = []

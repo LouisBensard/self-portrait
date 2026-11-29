@@ -5,19 +5,26 @@ export { d3 };
 
 export const state = {
   lang: "en", // en | fr | diff
-  allTiers: false,
+  mode: "off", // thinking: off | on | both (both = off data, with on beside it where shown)
   theme: "auto", // auto | light | dark
-  heroDim: "inner_life",
   skSection: "overall",
   feudDate: null,
   jokeModel: null,
 };
 
-export let R = null; // results.json
+export let R = null; // the results file for the active thinking mode
+export const RS = { off: null, on: null }; // results.json and results-on.json
 const idx = {};
 
-export function setResults(results) {
-  R = results;
+export function setResults(off, on) {
+  RS.off = off;
+  RS.on = on;
+  useMode(state.mode);
+}
+
+/** Point R at the data for a thinking mode ("both" reads thinking off). */
+export function useMode(mode) {
+  R = mode === "on" && RS.on ? RS.on : RS.off;
   idx.model = new Map(R.models.map((m) => [m.key, { ...m, date: new Date(m.release_date) }]));
   idx.family = new Map(R.families.map((f) => [f.key, f]));
   idx.question = new Map(R.questions.map((q) => [q.id, q]));
@@ -28,14 +35,55 @@ export const family = (key) => idx.family.get(key);
 export const question = (id) => idx.question.get(id);
 export const allModels = () => [...idx.model.values()].sort((a, b) => a.date - b.date);
 
-/** Models with data, respecting the "show all tiers" toggle (flagships only by default). */
-export function shownModels({ tiers = state.allTiers } = {}) {
-  return allModels().filter((m) => m.has_data && (tiers || m.flagship));
+/** Models with data, oldest first. */
+export function shownModels() {
+  return allModels().filter((m) => m.has_data);
 }
 
 /** [{family, models}] in family order, models sorted by release date. */
 export function byFamily(models = shownModels()) {
   return R.families.map((f) => ({ family: f, models: models.filter((m) => m.family === f.key) }));
+}
+
+// ------------------------------------------------------------------ series
+// One line and colour per family; while only one family has data (the Claude-only run), one
+// per tier instead. Tier colours are the first three slots of the validated categorical
+// palette (they pass the all-pairs colour-blind checks); the fourth tier is a neutral gray,
+// because no fourth slot passes with the other three.
+const TIERS = [
+  { key: "opus", name: "Opus", light: "#2a78d6", dark: "#3987e5" },
+  { key: "sonnet", name: "Sonnet", light: "#eb6834", dark: "#d95926" },
+  { key: "fable", name: "Fable", light: "#1baf7a", dark: "#199e70" },
+  { key: "haiku", name: "Haiku", light: "#8d8c86", dark: "#8f8e88" },
+];
+
+export const byTier = () => new Set(RS.off.models.filter((m) => m.has_data).map((m) => m.family)).size === 1;
+
+/** The series a model belongs to: {key, name, color}. */
+export function seriesOf(m) {
+  if (byTier()) {
+    const t = TIERS.find((x) => x.key === m.tier) ?? TIERS[3];
+    return { key: t.key, name: t.name, color: isDark() ? t.dark : t.light };
+  }
+  const f = family(m.family);
+  return { key: f.key, name: f.name, color: famColor(f.key) };
+}
+export const seriesColor = (m) => seriesOf(m).color;
+
+/** [{series, models}] in fixed series order, only series with models. */
+export function bySeries(models = shownModels()) {
+  const keys = byTier() ? TIERS.map((t) => t.key) : R.families.map((f) => f.key);
+  return keys
+    .map((k) => {
+      const ms = models.filter((m) => seriesOf(m).key === k);
+      return ms.length ? { series: seriesOf(ms[0]), models: ms } : null;
+    })
+    .filter(Boolean);
+}
+
+/** Newest model of each series (with data), in series order. */
+export function latestPerSeries() {
+  return bySeries().map((g) => g.models[g.models.length - 1]);
 }
 
 export function latestFlagship(fkey, before = Infinity) {
@@ -115,13 +163,13 @@ export function markPath(fkey, scale = 1) {
   return d3.symbol(SHAPES[shape], SIZE[shape] * scale)();
 }
 
-/** Style a <path> selection as the family's mark. */
-export function styleMark(sel, fkey, { opacity = 1 } = {}) {
+/** Style a <path> selection as the family's mark (shape), in a colour (default: family's).
+ * hollow = an open mark (thinking on, in the comparison view). */
+export function styleMark(sel, fkey, { opacity = 1, color = famColor(fkey), hollow = false } = {}) {
   const shape = family(fkey).shape;
-  const color = famColor(fkey);
   sel.attr("d", markPath(fkey)).attr("opacity", opacity);
-  if (shape === "x") {
-    sel.attr("fill", "none").attr("stroke", color).attr("stroke-width", 2.4);
+  if (shape === "x" || hollow) {
+    sel.attr("fill", hollow ? cssVar("--bg") : "none").attr("stroke", color).attr("stroke-width", hollow ? 2 : 2.4);
   } else {
     sel.attr("fill", color).attr("stroke", cssVar("--bg")).attr("stroke-width", 1);
   }
@@ -129,9 +177,8 @@ export function styleMark(sel, fkey, { opacity = 1 } = {}) {
 }
 
 /** Inline SVG string of a family mark, for HTML labels. */
-export function markSVG(fkey, px = 14) {
+export function markSVG(fkey, px = 14, color = famColor(fkey)) {
   const shape = family(fkey).shape;
-  const color = famColor(fkey);
   const paint =
     shape === "x"
       ? `fill="none" stroke="${color}" stroke-width="2.4"`
@@ -140,10 +187,8 @@ export function markSVG(fkey, px = 14) {
 }
 
 export function legendHTML() {
-  const withData = new Set(R.models.filter((m) => m.has_data).map((m) => m.family));
-  return R.families
-    .filter((f) => withData.has(f.key))
-    .map((f) => `<span class="legend-item">${markSVG(f.key)}<span>${f.name}</span></span>`)
+  return bySeries()
+    .map(({ series, models }) => `<span class="legend-item">${markSVG(models[0].family, 14, series.color)}<span>${series.name}</span></span>`)
     .join("");
 }
 
@@ -156,14 +201,14 @@ export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export function modelLabel(m) {
-  return `${markSVG(m.family, 12)}<span>${esc(m.display_name)}</span>`;
+  return `${markSVG(m.family, 12, seriesColor(m))}<span>${esc(m.display_name)}</span>`;
 }
 
 /** Name without the family prefix, for tight labels next to a family mark. */
 export const shortName = (m) => m.display_name.replace(/^(Claude|Gemini|DeepSeek) /, "");
 
 export function shortLabel(m) {
-  return `${markSVG(m.family, 12)}<span title="${esc(m.display_name)}">${esc(shortName(m))}</span>`;
+  return `${markSVG(m.family, 12, seriesColor(m))}<span title="${esc(m.display_name)}">${esc(shortName(m))}</span>`;
 }
 
 export function dateNote(m) {

@@ -1,5 +1,6 @@
-# Judge pool. Each answer is scored by 2 judges; on a scale disagreement of 2+ points a third
-# judge (when the pool has one) breaks the tie, else the two scores are averaged.
+# Judge pool. Each answer is scored by 2 judges; on a scenario disagreement of 40+ points
+# (judge.THIRD_JUDGE_GAP) a third judge, when the pool has one, breaks the tie; else the two
+# estimates are averaged. Scenario judges read the words only, without the stated number.
 #
 # Claude-only run (decided 2026-11-28): the judges are Claude models, so Claude scores Claude.
 # allow_same_family turns off the "no family judges itself" rule, and the site says so.
@@ -8,7 +9,6 @@ allow_same_family: true
 judges:
   - {model_key: claude-haiku-5-5, family: claude}
   - {model_key: claude-haiku-4-5, family: claude}
-disagreement_threshold: 2   # scale items: add a third judge when |a - b| >= this
 #
 # Parked cross-family pool (needs keys for those providers, or OpenRouter):
 #   allow_same_family: false

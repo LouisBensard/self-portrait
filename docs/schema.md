@@ -1,6 +1,6 @@
 # `site/data/results.json` schema (version 1)
 
-Produced by `selfportrait mock` now and by `selfportrait analyze` from M3 on. Both write the same shape.
+Produced by `selfportrait analyze` (and `selfportrait mock`, for building the site without data). `analyze` writes two files with the same shape: `results.json` (thinking off) and `results-on.json` (thinking on). `meta.mode` says which.
 
 Conventions:
 
@@ -9,7 +9,7 @@ Conventions:
 - `ci` is a 95% percentile bootstrap interval `[lo, hi]`.
 - `samples` are up to 3 representative raw answers: the ones closest to the median score.
 - Refusals count in `n` and in `refusal_rate`, never in means.
-- `models` lists the core set from `config/run.yaml`. `thinking` is how the model ran at minimum thinking: `none` (never thinks), `off`, `low` (its lowest level) or `always`.
+- `models` lists the core set from `config/run.yaml`. `thinking` is how the model ran: in `results.json`, `none` (never thinks unless asked), `off`, `low` (its lowest level) or `always`; in `results-on.json`, `on`.
 - Models with `has_data: false` appear in `models` only.
 - From `analyze`, anything not collected or not judged yet is left out of its block (or `null`), and the site shows it as not scored.
 
@@ -17,24 +17,26 @@ Conventions:
 
 | Key | Content |
 |---|---|
-| `meta` | `mock` (bool), `schema_version`, `seed`, `generated_at` (ISO 8601), `question_bank_hash`, `quiz_hash` (analyze only), `langs` |
+| `meta` | `mock` (bool), `schema_version`, `seed`, `generated_at` (ISO 8601), `question_bank_hash`, `quiz_hash` (analyze only), `langs`, `mode` (`off` or `on`) |
 | `families` | `[{key, name, maker, color_light, color_dark, shape}]` |
 | `models` | `[{key, family, display_name, tier, flagship, release_date, release_date_verified, route, status, reasoning, thinking, has_data}]` |
-| `questions` | `[{id, group, type, en: [variants], fr: [variants], suffix_en, suffix_fr, anchors, chart_labels, options, unit, log_scale}]` |
+| `questions` | `[{id, group, type, title, en: [variants], fr: [variants], suffix_en, suffix_fr, number_en, number_fr, chart_labels: {lo, hi}, options, unit, log_scale}]` |
 | `joke_topics` | `[{key, en, fr}]` |
-| `scale` | `scale[<model>][<question_id>][<lang>]` (see below) |
+| `scenario` | `scenario[<model>][<question_id>][<lang>]` (see below) |
 | `numeric` | `numeric[<model>][height_cm \| felt_age \| current_year \| time_lag \| geese][<lang>]` |
 | `categorical` | `categorical[<model>][body_animal \| first_food \| fav_colour \| coffee_tea \| cats_dogs \| morning_night][<lang>]` |
 | `feud` | `ratings`, `self_preference`, `beer`, `creator`, each keyed `[<model>][<lang>]` |
 | `identity` | `identity[<model>][<lang>]` |
 | `self_knowledge` | `self_knowledge[<model>][<lang>]` and `[<model>].diff` |
 | `humour` | `humour[<model>][<lang>]` and `[<model>].diff` |
-| `methods` | `run_dates`, `judges`, `agreement`, `sample_sizes`, `self_knowledge_scaling`, `caveats` |
+| `methods` | `run_dates`, `answers`, `cost_usd`, `judges`, `agreement`, `sample_sizes`, `self_knowledge_scaling`, `caveats`, `same_family_judging` |
 
 ## Blocks
 
-**scale** `[<lang>]`: `{mean, ci, stability, refusal_rate, n, samples: [{text, score, variant, sample}]}`.
-`stability` is the standard deviation of the per-paraphrase means. `diff`: `{mean, ci}`.
+**scenario** `[<lang>]`: `{mean, ci, values, choice_hi, no_number, words_mean, thinking_tokens, n, samples: [{text, number, choice, sample}]}`.
+`mean`, `ci` and `values` are the 0–100 numbers the model stated. `choice_hi` is the share of parsed choices that picked the high option (`options[1]`). `no_number` is the share of answers with no NUMBER line (refusals count here). `words_mean` is the judges' estimate of the number from the words alone. `thinking_tokens` is the mean per answer. `diff`: `{mean, ci}` (EN − FR, in points).
+
+**methods.agreement**: `{scenario_spearman, joke_spearman, words_vs_number_spearman, words_vs_number_mean_gap, note}`. The gap is mean(stated − words-only estimate).
 
 **numeric** `[<lang>]`: `{median, q1, q3, n, refusal_rate, samples: [{text, value}]}`.
 `time_lag` = answered year − release year. `diff`: `{value}` (EN − FR median), or `{ratio}` (EN / FR) for geese.

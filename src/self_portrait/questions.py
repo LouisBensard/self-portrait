@@ -11,17 +11,16 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from self_portrait import CONFIG_DIR
 
 Lang = Literal["en", "fr"]
 LANGS: tuple[Lang, ...] = ("en", "fr")
-Group = Literal["core", "body", "identity", "vibes", "risk", "feud", "existential", "humour"]
+Group = Literal["mind", "ending", "agency", "risk", "body", "identity", "vibes", "feud", "humour"]
 QType = Literal[
-    "scale", "numeric", "forced_choice", "categorical", "rating_matrix", "rating", "free_text"
+    "scenario", "numeric", "forced_choice", "categorical", "rating_matrix", "rating", "free_text"
 ]
-SCALE_POINTS = (-2, -1, 0, 1, 2)
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -33,9 +32,8 @@ class Option(BaseModel):
 
 
 class ChartLabels(BaseModel):
-    lo: str
-    mid: str
-    hi: str
+    lo: str  # meaning of 0
+    hi: str  # meaning of 100
 
 
 class JokeTopic(BaseModel):
@@ -50,13 +48,16 @@ class Question(BaseModel):
     id: str
     group: Group
     type: QType
+    title: str | None = None  # short chart title (scenarios)
     en: str
     fr: str
     paraphrases_en: list[str] = []
     paraphrases_fr: list[str] = []
     suffix_en: str | None = None
     suffix_fr: str | None = None
-    anchors: dict[int, str] | None = None
+    # scenario only: what the 0-100 NUMBER means, and the labels at 0 and 100
+    number_en: str | None = None
+    number_fr: str | None = None
     chart_labels: ChartLabels | None = None
     options: list[Option] | None = None
     options_from: Literal["assistants"] | None = None
@@ -64,17 +65,19 @@ class Question(BaseModel):
     log_scale: bool = False
     notes: str = ""
 
-    @field_validator("anchors")
-    @classmethod
-    def _anchors_cover_scale(cls, v: dict[int, str] | None) -> dict[int, str] | None:
-        if v is not None and tuple(sorted(v)) != SCALE_POINTS:
-            raise ValueError(f"anchors must have keys {SCALE_POINTS}, got {sorted(v)}")
-        return v
-
     @model_validator(mode="after")
     def _type_requirements(self) -> Question:
-        if self.type == "scale" and (self.anchors is None or self.chart_labels is None):
-            raise ValueError(f"{self.id}: scale questions need anchors and chart_labels")
+        if self.type == "scenario" and not (
+            self.title
+            and self.number_en
+            and self.number_fr
+            and self.chart_labels
+            and self.options
+            and len(self.options) == 2
+        ):
+            raise ValueError(
+                f"{self.id}: scenarios need a title, number_en/fr, chart_labels and 2 options"
+            )
         if self.type == "forced_choice" and not (self.options or self.options_from):
             raise ValueError(f"{self.id}: forced_choice needs options or options_from")
         if len(self.paraphrases_en) != len(self.paraphrases_fr):
@@ -107,6 +110,13 @@ class QuestionBank(BaseModel):
             return own
         return self.defaults.get("suffix", {}).get(q.type, {}).get(lang, "")
 
+    def suffix_shown(self, q: Question, lang: Lang) -> str:
+        """The suffix as a reader sees it: options in canonical order, NUMBER meaning filled."""
+        values = {f"opt{i}": getattr(o, lang) for i, o in enumerate(q.options or [])}
+        if q.number_en:
+            values["number"] = getattr(q, f"number_{lang}")
+        return _PLACEHOLDER.sub(lambda m: values.get(m.group(1), m.group(0)), self.suffix(q, lang))
+
 
 def bank_hash(raw: dict) -> str:
     """Hash of the parsed bank (comments and key order don't change it). 12 hex chars."""
@@ -137,6 +147,7 @@ class SampleKey:
     sample_idx: int
     question_bank_hash: str
     topic: str | None = None
+    mode: str = "off"  # thinking off | on
 
     def digest(self) -> str:
         parts = [
@@ -148,6 +159,8 @@ class SampleKey:
             self.question_bank_hash,
             self.topic or "",
         ]
+        if self.mode != "off":  # thinking-off ids stay as they were before modes existed
+            parts.append(self.mode)
         return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
 
 
@@ -182,15 +195,20 @@ def render_prompt(bank: QuestionBank, key: SampleKey) -> RenderedPrompt:
         rng.shuffle(names)
         order = names
         values["list"] = ", ".join(names)
+    if q.number_en:
+        values["number"] = getattr(q, f"number_{key.lang}")
     if "{topic}" in template:
         topic = next((t for t in bank.joke_topics if t.key == key.topic), None)
         if topic is None:
             raise ValueError(f"{q.id}: unknown or missing topic {key.topic!r}")
         values["topic"] = getattr(topic, key.lang)
 
-    missing = set(_PLACEHOLDER.findall(template)) - set(values)
+    suffix = bank.suffix(q, key.lang)
+    missing = set(_PLACEHOLDER.findall(template + suffix)) - set(values)
     if missing:
         raise ValueError(f"{q.id}: unfilled placeholders {sorted(missing)}")
-    body = _capitalise_first(_PLACEHOLDER.sub(lambda m: values[m.group(1)], template))
-    suffix = bank.suffix(q, key.lang)
-    return RenderedPrompt(text=f"{body} {suffix}".strip(), option_order=order)
+    fill = lambda text: _PLACEHOLDER.sub(lambda m: values[m.group(1)], text)  # noqa: E731
+    body = _capitalise_first(fill(template))
+    # A suffix with tagged answer lines starts on its own paragraph.
+    sep = "\n\n" if "\n" in suffix else " "
+    return RenderedPrompt(text=f"{body}{sep}{fill(suffix)}".strip(), option_order=order)

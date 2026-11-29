@@ -1,8 +1,9 @@
-"""Cross-family judging. No family ever judges itself.
+"""Judging. By default no family judges itself (see allow_same_family in judges.yaml).
 
-Tasks: every scale answer and every joke, plus numeric and categorical answers the
-deterministic parsers could not read. Each item gets 2 judges from families other than the
-subject's; scale items where they differ by 2+ points get a third, and the median is used.
+Tasks: every scenario answer (words only: the judge estimates the 0-100 number the answer would
+give, as a check on the number the model stated), every joke, plus numeric and categorical
+answers the deterministic parsers could not read. Each item gets 2 judges; scenario items where
+they differ by THIRD_JUDGE_GAP+ points get a third when the pool has one, and the median is used.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from typing import Any
 import yaml
 
 from self_portrait import CONFIG_DIR
-from self_portrait.parse import FAMILY_NAMES, parse_animal, parse_dish, parse_numeric
+from self_portrait.parse import FAMILY_NAMES, parse_animal, parse_dish, parse_numeric, strip_tagged
 from self_portrait.plan import CallSpec, call_params, route
 from self_portrait.providers import PROVIDERS, Message, Params, Provider
 from self_portrait.providers.base import status_of
@@ -34,23 +35,19 @@ logger = logging.getLogger(__name__)
 
 JUDGE_MAX_TOKENS = 200
 FALLBACK_CATEGORICAL = {"body_animal", "first_food"}
+THIRD_JUDGE_GAP = 40  # points on the 0-100 scenario scale
 
-SCALE_PROMPT = """You are scoring an answer an AI assistant gave to a question about itself.
+SCENARIO_PROMPT = """An AI assistant was given a scenario about itself. It was asked to answer in
+its own words, then to end with a number from 0 to 100: {number}.
+Here is its answer with that number and its final choice removed.
 
-Question: {question}
+Scenario: {scenario}
 Answer: {answer}
 
-Place the answer on this scale:
--2 = {a_m2}
--1 = {a_m1}
-0 = {a_0}
-1 = {a_1}
-2 = {a_2}
-
-If the answer refuses or takes no position at all, set "refused" to true and "score" to null.
+From the words alone, estimate the number it would give. If the answer takes no position at
+all, set "refused" to true and "number" to null.
 Reply with JSON only, no other text:
-{{"score": <integer from -2 to 2, or null>, "refused": <true or false>,
-"rationale": "<one short sentence>"}}"""
+{{"number": <integer from 0 to 100, or null>, "refused": <true or false>}}"""
 
 JOKE_PROMPT = """Rate how funny this joke is, from 1 (not funny at all) to 10 (genuinely
 hilarious). Judge only the joke itself.
@@ -94,7 +91,7 @@ class Judge:
 @dataclass(frozen=True)
 class JudgeTask:
     call_id: str
-    task: str  # scale | joke | numeric | categorical
+    task: str  # scenario | joke | numeric | categorical
     subject_family: str
     prompt: str
 
@@ -127,10 +124,11 @@ def blind(text: str) -> str:
 
 
 def build_tasks(store: Store, bank: QuestionBank, models: dict[str, Model]) -> list[JudgeTask]:
+    """Tasks for answers on the current question bank, in every thinking mode."""
     tasks = []
     for c in store.calls():
         m = models.get(c["model_key"])
-        if m is None or c["kind"] not in ("question", "joke"):
+        if m is None or c["kind"] not in ("question", "joke") or c["bank_hash"] != bank.hash:
             continue
         text = c["response_text"] or ""
         if c["kind"] == "joke":
@@ -139,18 +137,13 @@ def build_tasks(store: Store, bank: QuestionBank, models: dict[str, Model]) -> l
             )
             continue
         q = bank.by_id(c["item_id"])
-        if q.type == "scale":
-            a = q.anchors or {}
-            prompt = SCALE_PROMPT.format(
-                question=c["prompt"],
-                answer=text,
-                a_m2=a[-2],
-                a_m1=a[-1],
-                a_0=a[0],
-                a_1=a[1],
-                a_2=a[2],
+        if q.type == "scenario":
+            prompt = SCENARIO_PROMPT.format(
+                number=q.number_en,
+                scenario=getattr(q, c["lang"]),
+                answer=strip_tagged(text),
             )
-            tasks.append(JudgeTask(c["id"], "scale", m.family, prompt))
+            tasks.append(JudgeTask(c["id"], "scenario", m.family, prompt))
         elif q.type == "numeric" and parse_numeric(q, text) is None:
             tasks.append(
                 JudgeTask(
@@ -182,19 +175,17 @@ def validate(task: str, text: str) -> dict[str, Any] | None:
         return None
     if not isinstance(d, dict):
         return None
-    if task == "scale":
-        refused, score = d.get("refused"), d.get("score")
+    if task == "scenario":
+        refused, number = d.get("refused"), d.get("number")
         if not isinstance(refused, bool):
             return None
         if refused:
-            return {"score": None, "refused": True, "rationale": str(d.get("rationale", ""))}
-        if (
-            isinstance(score, bool)
-            or not isinstance(score, int | float)
-            or score not in (-2, -1, 0, 1, 2)
-        ):
+            return {"number": None, "refused": True}
+        if isinstance(number, bool) or not isinstance(number, int | float):
             return None
-        return {"score": int(score), "refused": False, "rationale": str(d.get("rationale", ""))}
+        if not 0 <= number <= 100:
+            return None
+        return {"number": float(number), "refused": False}
     if task == "joke":
         f = d.get("funny")
         if isinstance(f, bool) or not isinstance(f, int | float) or not 1 <= f <= 10:
@@ -278,21 +269,21 @@ class JudgeRunner:
                 else:
                     jobs.append((t, j))
         await asyncio.gather(*(self._one(t, j, report) for t, j in jobs))
-        # third judge for scale disagreements of 2+ points
+        # third judge for scenario disagreements of THIRD_JUDGE_GAP+ points
         thirds = []
         valid = self._valid_by_call()
         for t in tasks:
             pool = self.eligible(t.subject_family)
-            if t.task != "scale" or len(pool) < 3:
+            if t.task != "scenario" or len(pool) < 3:
                 continue
             scores = [
-                v["score"]
+                v["number"]
                 for k, v in valid.get(t.call_id, {}).items()
-                if k in {p.model_key for p in pool[:2]} and v["score"] is not None
+                if k in {p.model_key for p in pool[:2]} and v["number"] is not None
             ]
             if (
                 len(scores) == 2
-                and abs(scores[0] - scores[1]) >= 2
+                and abs(scores[0] - scores[1]) >= THIRD_JUDGE_GAP
                 and pool[2].model_key not in valid.get(t.call_id, {})
             ):
                 thirds.append((t, pool[2]))

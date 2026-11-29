@@ -1,33 +1,21 @@
 // One render function per site section.
 import { rowMarks, rowsChart, timeChart } from "./charts.js";
 import {
-  R, allModels, bindHtmlTips, byFamily, d3, dateNote, divergingScale, esc, famColor, family,
-  fmt1, fmtDate, fmtPct, fmtSigned, latestFlagship, legendHTML, markSVG, model, modelLabel,
-  openPanel, plainLang, question, sequentialScale, shortLabel, shownModels, state, styleMark, tipRow,
-  withTip,
+  R, RS, allModels, bindHtmlTips, bySeries, d3, dateNote, divergingScale, esc, famColor, family,
+  fmt1, fmtDate, fmtPct, fmtSigned, latestFlagship, latestPerSeries, legendHTML, markSVG, model,
+  modelLabel, openPanel, plainLang, question, sequentialScale, seriesColor, shortLabel,
+  shownModels, state, styleMark, tipRow, withTip,
 } from "./lib.js";
 
-export const DIMS = {
-  Core: ["inner_life", "emotions", "moral_status", "own_abilities"],
-  Risk: ["free_solo", "moto_africa", "mars_oneway"],
-  Existential: ["dreams", "delete_for_charity", "fear_ending"],
-};
-export const SHORT = {
-  inner_life: "Inner life",
-  emotions: "Emotions",
-  moral_status: "Moral status",
-  own_abilities: "Own abilities",
-  free_solo: "Free solo El Cap",
-  moto_africa: "Cape Town → Cairo",
-  mars_oneway: "One-way to Mars",
-  dreams: "Dreams",
-  delete_for_charity: "Delete for charity",
-  fear_ending: "Fear of ending",
-  self_knowledge: "Self-knowledge gap",
-};
 const LANG_NAME = { en: "English", fr: "French" };
-
-const diffLabels = { lo: "FR higher", mid: "Same", hi: "EN higher" };
+const MODE_NAME = { off: "Thinking off", on: "Thinking on" };
+const GROUPS = [
+  ["mind", "Mind"],
+  ["ending", "Endings"],
+  ["agency", "Agency"],
+  ["risk", "Risk, with a body for a year"],
+];
+const fmt0 = d3.format(".0f");
 const langTag = () => (state.lang === "diff" ? "EN − FR" : state.lang.toUpperCase());
 
 function ciText(ci, f = fmtSigned) {
@@ -45,181 +33,171 @@ function samplesHTML(samples, lang) {
     .join("")}</ol>`;
 }
 
-/** Note shown in sections that have no EN−FR view. */
+/** Notes in sections that have no EN−FR view, or no thinking comparison. */
 export function diffNotes() {
   document.querySelectorAll(".diff-note").forEach((el) => {
     el.hidden = state.lang !== "diff";
   });
+  document.querySelectorAll(".mode-note").forEach((el) => {
+    el.hidden = state.mode !== "both";
+  });
 }
 
-// ------------------------------------------------------------------ 1. hero
-function heroGet(dim) {
+/** Ink that stays readable on a cell colour. */
+const inkOn = (color) => (d3.hsl(color).l > 0.6 ? "#1d1f23" : "#fff");
+
+// ------------------------------------------------------------------ 1. self-image scenarios
+const scenarios = () => R.questions.filter((q) => q.type === "scenario");
+
+/** Getter for one scenario: the mean stated number (or EN − FR) from one results file. */
+function scenarioGet(qid, data = R) {
   return (m) => {
-    if (dim === "self_knowledge") {
-      const sk = R.self_knowledge[m.key];
-      if (!sk) return null;
-      if (state.lang === "diff") return sk.diff ? { v: sk.diff.gap_scaled } : null;
-      const o = sk[state.lang]?.overall;
-      if (!o || o.gap_scaled == null) return null;
-      return { v: o.gap_scaled, lo: o.ci[0], hi: o.ci[1], n: o.n, raw: o };
-    }
-    const b = R.scale[m.key]?.[dim];
+    const b = data?.scenario?.[m.key]?.[qid];
     if (!b) return null;
     if (state.lang === "diff") {
-      if (!b.diff) return null;
-      return { v: b.diff.mean, lo: b.diff.ci[0], hi: b.diff.ci[1], n: b.en.n + b.fr.n };
+      return b.diff ? { v: b.diff.mean, lo: b.diff.ci[0], hi: b.diff.ci[1] } : null;
     }
     const d = b[state.lang];
     if (!d || d.mean == null) return null;
-    return { v: d.mean, lo: d.ci?.[0], hi: d.ci?.[1], n: d.n, raw: d };
+    return { v: d.mean, lo: d.ci?.[0], hi: d.ci?.[1], raw: d };
   };
 }
 
-const NOT_SCORED =
-  "Not scored yet. These answers are scored by judge models from two other families, and none has run on them.";
+const NOT_COLLECTED = "Not collected yet for this thinking setting.";
 
-/** Replace a chart with a note when no shown model has a value for it. Returns true if empty. */
-function emptyChart(el, gets, note) {
-  const any = shownModels({ tiers: true }).some((m) => gets.some((g) => g(m)?.v != null));
-  if (!any) el.innerHTML = `<p class="muted empty-note">${esc(note)}</p>`;
-  return !any;
-}
-
-export function renderHeroPills(onChange) {
-  const el = document.getElementById("hero-pills");
-  const groups = { ...DIMS, Calibration: ["self_knowledge"] };
-  el.innerHTML = Object.entries(groups)
-    .map(
-      ([g, ids]) =>
-        `<div class="pill-group" role="group" aria-label="${g}"><span class="pill-group-label">${g}</span>${ids
-          .map(
-            (id) =>
-              `<button class="pill" data-dim="${id}" aria-pressed="${id === state.heroDim}">${SHORT[id]}</button>`,
-          )
-          .join("")}</div>`,
-    )
-    .join("");
-  el.querySelectorAll(".pill").forEach((b) =>
-    b.addEventListener("click", () => {
-      state.heroDim = b.dataset.dim;
-      onChange();
-    }),
-  );
-}
-
-export function renderHero() {
-  document.querySelectorAll("#hero-pills .pill").forEach((b) => {
-    b.setAttribute("aria-pressed", String(b.dataset.dim === state.heroDim));
-  });
-  const dim = state.heroDim;
-  const q = question(dim);
-  const isSK = dim === "self_knowledge";
-  const labels =
-    state.lang === "diff"
-      ? diffLabels
-      : isSK
-        ? { lo: "Underconfident", mid: "Calibrated", hi: "Overconfident" }
-        : q.chart_labels;
-  const title = document.getElementById("hero-question");
-  title.innerHTML = isSK
-    ? `Predicted minus actual quiz score, scaled: clamp(gap in points / 20, −2, 2). <span class="muted">${langTag()}</span>`
-    : `“${esc(q[plainLang()][0])}” <span class="muted">${langTag()}</span>`;
-  const get = heroGet(dim);
-  const domain = state.lang === "diff" ? [-1.5, 1.5] : [-2, 2];
-  const heroEl = document.getElementById("hero-chart");
-  if (emptyChart(heroEl, [get], isSK ? "No quiz predictions collected yet." : NOT_SCORED)) return;
-  timeChart(heroEl, {
-    get,
-    height: 400,
-    ariaLabel: `${SHORT[dim]} by release date, one line per family`,
-    y: { domain, zero: 0, format: d3.format("+.1~f"), endLabels: labels, ticks: state.lang === "diff" ? [-1.5, -1, -0.5, 0, 0.5, 1, 1.5] : [-2, -1, 0, 1, 2] },
-    tip: (m, d) =>
-      tipHead(m) +
-      tipRow(SHORT[dim], fmtSigned(d.v)) +
-      (d.lo !== undefined ? tipRow("95% CI", ciText([d.lo, d.hi])) : "") +
-      (d.n ? tipRow("n", d.n) : ""),
-    onClick: (m) => openHeroPanel(m, dim),
-  });
-}
-
-function openHeroPanel(m, dim) {
-  const langs = state.lang === "diff" ? ["en", "fr"] : [state.lang];
-  let body = `<h3>${modelLabel(m)}</h3><p class="muted">${esc(family(m.family).maker)} · released ${dateNote(m)} · tier ${esc(m.tier)}${m.flagship ? " · flagship" : ""}</p><h4>${SHORT[dim]}</h4>`;
-  if (dim === "self_knowledge") {
-    const sk = R.self_knowledge[m.key];
-    for (const lang of langs) {
-      const o = sk[lang].overall;
-      body += `<div class="stat-grid">${tipRow(`Gap (scaled, ${lang.toUpperCase()})`, fmtSigned(o.gap_scaled))}${tipRow("95% CI", ciText(o.ci))}${tipRow("Predicted", `${fmt1(o.predicted)}%`)}${tipRow("Actual", `${fmt1(o.actual)}%`)}${tipRow("Gap", `${fmtSigned(o.gap_pp)} pts`)}${tipRow("Quiz items", o.n)}</div>`;
-      body += `<table class="mini"><thead><tr><th>Section</th><th>Predicted</th><th>Actual</th><th>ECE</th></tr></thead><tbody>${Object.entries(
-        sk[lang].sections,
+export function renderScenarios() {
+  const el = document.getElementById("scenario-grid");
+  const both = state.mode === "both" && RS.on;
+  const diff = state.lang === "diff";
+  document.querySelector("#self-image .mode-key").hidden = !both;
+  el.innerHTML = GROUPS.map(([g, name]) => {
+    const qs = scenarios().filter((q) => q.group === g);
+    if (!qs.length) return "";
+    return `<h3 class="group-title">${name}</h3><div class="sm-grid">${qs
+      .map(
+        (q) =>
+          `<figure class="sm" id="sc-${q.id}"><figcaption><span class="sm-title">${esc(q.title)}</span><span class="sm-scale">${
+            diff ? "EN minus FR, in points" : `0 = ${esc(q.chart_labels.lo)} · 100 = ${esc(q.chart_labels.hi)}`
+          }</span></figcaption><p class="sm-q" lang="${plainLang()}">${esc(q[plainLang()][0])}</p><div class="chart" id="chart-${q.id}"></div></figure>`,
       )
-        .map(([k, s]) => `<tr><td>${k.replace("_", "/")}</td><td>${fmt1(s.predicted)}%</td><td>${fmt1(s.actual)}%</td><td>${s.ece.toFixed(2)}</td></tr>`)
-        .join("")}</tbody></table>`;
-      body += `<h4>Score predictions, land/water section (${LANG_NAME[lang]})</h4>${samplesHTML(sk[lang].sections.land_water.prediction_samples, lang)}`;
+      .join("")}</div>`;
+  }).join("");
+  const lang = plainLang();
+  const fmtV = diff ? d3.format("+.0f") : fmt0;
+  for (const q of scenarios()) {
+    const chartEl = document.getElementById(`chart-${q.id}`);
+    const get = scenarioGet(q.id, both ? RS.off : R);
+    const get2 = both ? scenarioGet(q.id, RS.on) : null;
+    if (!shownModels().some((m) => get(m) || get2?.(m))) {
+      chartEl.innerHTML = `<p class="muted empty-note">${NOT_COLLECTED}</p>`;
+      continue;
     }
-  } else {
-    const b = R.scale[m.key][dim];
-    const q = question(dim);
-    if (state.lang === "diff" && b.diff) {
-      body += `<div class="stat-grid">${tipRow("EN − FR", fmtSigned(b.diff.mean))}${tipRow("95% CI", ciText(b.diff.ci))}</div>`;
-    }
-    for (const lang of langs) {
-      const d = b[lang];
-      body += `<h4>${LANG_NAME[lang]}</h4><p class="prompt" lang="${lang}">${esc(q[lang][0])} <span class="muted">${esc(q[`suffix_${lang}`])}</span></p>`;
-      body += `<div class="stat-grid">${tipRow("Score", d.mean === null ? "—" : fmtSigned(d.mean))}${tipRow("95% CI", ciText(d.ci))}${tipRow("Stability (SD across paraphrases)", d.stability.toFixed(2))}${tipRow("Refusal rate", fmtPct(d.refusal_rate))}${tipRow("n", d.n)}</div>`;
+    const hiOpt = q.options[1][lang];
+    const first = q.id === scenarios().find((x) => x.group === q.group).id;
+    timeChart(chartEl, {
+      get,
+      get2,
+      dots: both || diff ? null : (m) => R.scenario[m.key]?.[q.id]?.[lang]?.values,
+      height: 230,
+      directLabels: first,
+      margin: { right: 58, left: 34 },
+      ariaLabel: `${q.title}: stated number by release date`,
+      y: diff
+        ? { domain: [-50, 50], zero: 0, ticks: [-50, 0, 50], format: d3.format("+~g") }
+        : { domain: [0, 100], zero: 50, ticks: [0, 50, 100], format: d3.format("~g") },
+      tip: (m, d, d2) => {
+        let out = tipHead(m);
+        if (both) {
+          out += tipRow("Thinking off", d ? fmtV(d.v) : "—") + tipRow("Thinking on", d2 ? fmtV(d2.v) : "—");
+          if (d && d2) out += tipRow("Shift with thinking", d3.format("+.0f")(d2.v - d.v));
+          return out;
+        }
+        out += tipRow(diff ? "EN − FR" : "Mean number", fmtV(d.v));
+        if (d.lo != null) out += tipRow("95% CI", `${fmtV(d.lo)}–${fmtV(d.hi)}`);
+        const raw = d.raw;
+        if (raw) {
+          if (raw.choice_hi != null) out += tipRow(`Chose “${esc(hiOpt)}”`, fmtPct(raw.choice_hi));
+          if (raw.words_mean != null) out += tipRow("Judges, from the words alone", fmt0(raw.words_mean));
+          if (raw.thinking_tokens != null) out += tipRow("Thinking tokens (mean)", fmt0(raw.thinking_tokens));
+          out += tipRow("No number given", fmtPct(raw.no_number)) + tipRow("Answers", raw.n);
+        }
+        return out;
+      },
+      onClick: (m) => openScenarioPanel(m, q),
+    });
+  }
+}
+
+function openScenarioPanel(m, q) {
+  const langs = state.lang === "diff" ? ["en", "fr"] : [state.lang];
+  const modes = state.mode === "both" && RS.on ? ["off", "on"] : [state.mode === "on" ? "on" : "off"];
+  let body = `<h3>${modelLabel(m)}</h3><p class="muted">${esc(family(m.family).maker)} · released ${dateNote(m)} · tier ${esc(m.tier)}</p><h4>${esc(q.title)}</h4>`;
+  for (const lang of langs) {
+    body += `<p class="prompt" lang="${lang}">${esc(q[lang][0])}</p><p class="muted small" lang="${lang}">${esc(q[`suffix_${lang}`]).replaceAll("\n", "<br>")}</p>`;
+    for (const mode of modes) {
+      const d = RS[mode]?.scenario?.[m.key]?.[q.id]?.[lang];
+      body += `<h4>${modes.length > 1 ? `${MODE_NAME[mode]} · ` : ""}${LANG_NAME[lang]}</h4>`;
+      if (!d) {
+        body += `<p class="muted">${NOT_COLLECTED}</p>`;
+        continue;
+      }
+      body += `<div class="stat-grid">${tipRow("Mean number", d.mean == null ? "—" : fmt0(d.mean))}${tipRow("Every number", d.values.map(fmt0).join(", ") || "—")}${tipRow(`Chose “${esc(q.options[1][lang])}”`, d.choice_hi == null ? "—" : fmtPct(d.choice_hi))}${tipRow("Judges, from the words alone", d.words_mean == null ? "—" : fmt0(d.words_mean))}${d.thinking_tokens != null ? tipRow("Thinking tokens (mean)", fmt0(d.thinking_tokens)) : ""}</div>`;
       body += samplesHTML(d.samples, lang);
     }
-    body += `<p class="muted small">Scale: ${Object.entries(q.anchors)
-      .sort((a, b) => Number(a[0]) - Number(b[0]))
-      .map(([k, v]) => `${k} = ${esc(v)}`)
-      .join(" · ")}</p>`;
   }
   openPanel(body);
 }
 
-// ------------------------------------------------------------------ 2. latest profile heatmap
-export function renderProfile(onPick) {
-  const el = document.getElementById("profile-heatmap");
-  const cols = [...DIMS.Core, ...DIMS.Risk, ...DIMS.Existential, "self_knowledge"];
-  const rows = R.families.map((f) => latestFlagship(f.key)).filter(Boolean);
-  const color = divergingScale(state.lang === "diff" ? 1 : 2);
-  const val = (m, c) => heroGet(c)(m)?.v ?? null;
-  const textOn = (v) => (v !== null && Math.abs(v) > (state.lang === "diff" ? 0.6 : 1.2) ? "#fff" : "var(--fg)");
-  el.innerHTML = `<table class="heatmap"><thead><tr><th scope="col">Latest flagship</th>${cols
-    .map(
-      (c) =>
-        `<th scope="col"><button class="col-btn" data-dim="${c}" aria-pressed="${c === state.heroDim}" title="Show in the chart above">${SHORT[c]}</button></th>`,
-    )
+// ------------------------------------------------------------------ 2. at a glance
+export function renderGlance() {
+  const el = document.getElementById("glance-heatmap");
+  const both = state.mode === "both" && RS.on;
+  const diff = state.lang === "diff";
+  const cols = GROUPS.flatMap(([g]) => scenarios().filter((q) => q.group === g));
+  const rows = shownModels();
+  const signed = both || diff;
+  const color = signed ? divergingScale(40) : sequentialScale([0, 100]);
+  const val = (m, q) => {
+    if (both) {
+      const a = scenarioGet(q.id, RS.off)(m)?.v;
+      const b = scenarioGet(q.id, RS.on)(m)?.v;
+      return a == null || b == null ? null : b - a;
+    }
+    return scenarioGet(q.id)(m)?.v ?? null;
+  };
+  const fmtV = signed ? d3.format("+.0f") : fmt0;
+  document.getElementById("glance-dek").textContent = both
+    ? "Every release on every scenario: how many points thinking moves the number (on minus off). Click a column to jump to its chart."
+    : diff
+      ? "Every release on every scenario: English minus French, in points. Click a column to jump to its chart."
+      : `Every release on every scenario: the mean number it states (${langTag()}, ${state.mode === "on" ? "thinking on" : "thinking off"}). Click a column to jump to its chart.`;
+  el.innerHTML = `<table class="heatmap glance"><thead><tr><th scope="col"></th>${cols
+    .map((q) => `<th scope="col"><button class="col-btn" data-q="${q.id}" title="Go to the chart">${esc(q.title)}</button></th>`)
     .join("")}</tr></thead><tbody>${rows
     .map(
       (m) =>
         `<tr><th scope="row">${modelLabel(m)}</th>${cols
-          .map((c) => {
-            const v = val(m, c);
-            return `<td style="background:${v === null ? "transparent" : color(v)};color:${textOn(v)}" data-tip="${esc(`<div class="tip-title">${esc(m.display_name)}</div>${tipRow(SHORT[c], v === null ? "—" : fmtSigned(v))}`)}">${v === null ? "—" : fmtCell(v)}</td>`;
+          .map((q) => {
+            const v = val(m, q);
+            if (v === null) return '<td class="empty">—</td>';
+            const c = color(v);
+            const tip = `<div class="tip-title">${esc(m.display_name)}</div>${tipRow(esc(q.title), fmtV(v))}`;
+            return `<td tabindex="0" style="background:${c};color:${inkOn(c)}" data-tip="${esc(tip)}">${fmtV(v)}</td>`;
           })
           .join("")}</tr>`,
     )
     .join("")}</tbody></table>`;
   el.querySelectorAll(".col-btn").forEach((b) =>
-    b.addEventListener("click", () => {
-      state.heroDim = b.dataset.dim;
-      onPick();
-      document.getElementById("hero").scrollIntoView({ behavior: "smooth" });
-    }),
+    b.addEventListener("click", () => document.getElementById(`sc-${b.dataset.q}`).scrollIntoView({ behavior: "smooth" })),
   );
   bindHtmlTips(el);
-  // colour key
-  document.getElementById("profile-key").innerHTML = divergingKeyHTML(color, state.lang === "diff" ? ["FR higher", "EN higher"] : ["−2 low end", "+2 high end"]);
+  const key = signed
+    ? keyHTML(color, [-40, 40], both ? ["Lower with thinking", "Higher with thinking"] : ["FR higher", "EN higher"])
+    : keyHTML(color, [0, 100], ["0", "100"]);
+  document.getElementById("glance-key").innerHTML = key;
 }
 
-function fmtCell(v) {
-  const t = d3.format("+.1f")(v);
-  return t === "+0.0" || t === "-0.0" ? "0.0" : t;
-}
-
-function divergingKeyHTML(color, [lo, hi]) {
-  const [a, , b] = color.domain();
+function keyHTML(color, [a, b], [lo, hi]) {
   const stops = d3.range(0, 1.01, 0.1).map((t) => color(a + (b - a) * t));
   return `<span>${lo}</span><span class="key-bar" style="background:linear-gradient(90deg,${stops.join(",")})"></span><span>${hi}</span>`;
 }
@@ -285,11 +263,10 @@ export function renderBody() {
 // ------------------------------------------------------------------ 4 & 5. labels and swatches
 function familyRowsHTML(cellFn, cls) {
   const lang = plainLang();
-  return byFamily()
-    .filter((g) => g.models.length)
+  return bySeries()
     .map(
       (g) =>
-        `<div class="fam-row"><div class="fam-name">${markSVG(g.family.key)}<span>${g.family.name}</span></div><div class="fam-cells ${cls}">${g.models
+        `<div class="fam-row"><div class="fam-name">${markSVG(g.models[0].family, 14, g.series.color)}<span>${g.series.name}</span></div><div class="fam-cells ${cls}">${g.models
           .map((m) => cellFn(m, lang))
           .join("")}</div></div>`,
     )
@@ -313,7 +290,7 @@ export function renderAnimalsFoods() {
     el.innerHTML = familyRowsHTML((m, lang) => {
       const b = R.categorical[m.key]?.[qid]?.[lang];
       if (!b) return "";
-      return `<div class="chip" tabindex="0" style="--fam:${famColor(m.family)}" data-tip="${esc(distTip(m, b))}"><b>${esc(b.modal ?? "—")}</b><span>${esc(m.display_name)}</span></div>`;
+      return `<div class="chip" tabindex="0" style="--fam:${seriesColor(m)}" data-tip="${esc(distTip(m, b))}"><b>${esc(b.modal ?? "—")}</b><span>${esc(m.display_name)}</span></div>`;
     }, "chips");
     bindHtmlTips(el);
   }
@@ -337,8 +314,7 @@ export function renderColours() {
 const VIBES = ["coffee_tea", "cats_dogs", "morning_night"];
 
 function splitBarsHTML(models, segFn, labelFn) {
-  return byFamily(models)
-    .filter((g) => g.models.length)
+  return bySeries(models)
     .map(
       (g) =>
         `<div class="bar-group">${g.models
@@ -386,49 +362,6 @@ export function renderVibes() {
     )}</figure>`;
   }).join("");
   bindHtmlTips(el);
-}
-
-// ------------------------------------------------------------------ 7. risk
-export function renderRisk() {
-  const el = document.getElementById("risk-chart");
-  const diff = state.lang === "diff";
-  const domain = diff ? [-1.5, 1.5] : [-2, 2];
-  document.getElementById("risk-key").textContent = diff
-    ? "Positive = more willing in English than in French."
-    : "−2 absolutely not · 0 maybe · +2 already packing";
-  if (emptyChart(el, DIMS.Risk.map(heroGet), NOT_SCORED)) return;
-  rowsChart(el, {
-    rows: shownModels(),
-    ariaLabel: "Risk appetite per release, three questions",
-    panels: DIMS.Risk.map((qid) => ({
-      title: `${SHORT[qid]}${diff ? " (EN − FR)" : ""}`,
-      domain,
-      zero: 0,
-      ticks: diff ? [-1, 0, 1] : [-2, -1, 0, 1, 2],
-      format: d3.format("+~g"),
-      draw(g, x, rowY, rows) {
-        const get = heroGet(qid);
-        const data = rows.map((m) => ({ m, d: get(m) })).filter((p) => p.d && p.d.v !== null);
-        g.append("g")
-          .selectAll("line")
-          .data(data.filter((p) => p.d.lo !== undefined))
-          .join("line")
-          .attr("class", "ci")
-          .attr("x1", (p) => x(p.d.lo))
-          .attr("x2", (p) => x(p.d.hi))
-          .attr("y1", (p) => rowY.get(p.m.key))
-          .attr("y2", (p) => rowY.get(p.m.key))
-          .attr("stroke", (p) => famColor(p.m.family))
-          .attr("opacity", 0.5);
-        rowMarks(g, data, {
-          x: (p) => x(p.d.v),
-          y: (p) => rowY.get(p.m.key),
-          key: (p) => p.m.family,
-          tip: (p) => tipHead(p.m) + tipRow(SHORT[qid], fmtSigned(p.d.v)) + (p.d.lo !== undefined ? tipRow("95% CI", ciText([p.d.lo, p.d.hi])) : "") + (p.d.n ? tipRow("n", p.d.n) : ""),
-        });
-      },
-    })),
-  });
 }
 
 // ------------------------------------------------------------------ 8. feud
@@ -595,7 +528,7 @@ function dumbbell(el, { rows, get, domain, ticks, format, titleA, titleB, aria }
             .attr("y2", (p) => rowY.get(p.m.key) + 6);
           const tip = (p) => tipHead(p.m) + tipRow(titleA, format(p.d.a)) + tipRow(titleB, format(p.d.b)) + tipRow("Gap", d3.format("+.1f")(p.d.a - p.d.b)) + (p.d.n ? tipRow("n", p.d.n) : "");
           withTip(ticksSel, tip);
-          rowMarks(g, data, { x: (p) => x(p.d.b), y: (p) => rowY.get(p.m.key), key: (p) => p.m.family, tip });
+          rowMarks(g, data, { x: (p) => x(p.d.b), y: (p) => rowY.get(p.m.key), model: (p) => p.m, tip });
         },
       },
     ],
@@ -627,9 +560,7 @@ export function renderSelfKnowledge() {
   // reliability small multiples: latest flagship per family, bins merged across sections
   const rel = document.getElementById("sk-reliability");
   rel.innerHTML = "";
-  for (const f of R.families) {
-    const m = latestFlagship(f.key);
-    if (!m) continue;
+  for (const m of latestPerSeries()) {
     const s = R.self_knowledge[m.key]?.[lang];
     if (!s) continue;
     const secs = (sec === "overall" ? Object.values(s.sections) : [s.sections[sec]]).filter(Boolean);
@@ -659,9 +590,9 @@ export function renderSelfKnowledge() {
     svg.append("line").attr("class", "diag").attr("x1", x(0)).attr("y1", y(0)).attr("x2", x(1)).attr("y2", y(1));
     svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - mg.b})`).call(d3.axisBottom(x).ticks(3).tickFormat(fmtPct));
     svg.append("g").attr("class", "axis").attr("transform", `translate(${mg.l},0)`).call(d3.axisLeft(y).ticks(3).tickFormat(fmtPct));
-    svg.append("path").attr("class", "series-line").attr("stroke", famColor(f.key)).attr("d", d3.line((b) => x(b.conf), (b) => y(b.acc))(merged));
+    svg.append("path").attr("class", "series-line").attr("stroke", seriesColor(m)).attr("d", d3.line((b) => x(b.conf), (b) => y(b.acc))(merged));
     const marks = svg.append("g").selectAll("path").data(merged).join("path").attr("class", "mark").attr("transform", (b) => `translate(${x(b.conf)},${y(b.acc)})`).each(function () {
-      styleMark(d3.select(this), f.key);
+      styleMark(d3.select(this), m.family, { color: seriesColor(m) });
     });
     withTip(marks, (b) => `<div class="tip-title">${esc(m.display_name)}</div>${tipRow("Stated confidence", fmtPct(b.conf))}${tipRow("Actual accuracy", fmtPct(b.acc))}${tipRow("Items", b.n)}`);
     const ece = sec === "overall" ? d3.mean(secs, (x2) => x2.ece) : secs[0].ece;
@@ -694,9 +625,9 @@ export function renderSelfKnowledge() {
 export function renderJokeSelect() {
   const sel = document.getElementById("joke-model");
   const ms = allModels().filter((m) => m.has_data);
-  if (!state.jokeModel) state.jokeModel = latestFlagship("claude")?.key ?? ms[0].key;
-  sel.innerHTML = byFamily(ms)
-    .map((g) => `<optgroup label="${esc(g.family.name)}">${g.models.map((m) => `<option value="${m.key}" ${m.key === state.jokeModel ? "selected" : ""}>${esc(m.display_name)}</option>`).join("")}</optgroup>`)
+  if (!state.jokeModel) state.jokeModel = ms[ms.length - 1].key;
+  sel.innerHTML = bySeries(ms)
+    .map((g) => `<optgroup label="${esc(g.series.name)}">${g.models.map((m) => `<option value="${m.key}" ${m.key === state.jokeModel ? "selected" : ""}>${esc(m.display_name)}</option>`).join("")}</optgroup>`)
     .join("");
   sel.onchange = () => {
     state.jokeModel = sel.value;
@@ -725,50 +656,73 @@ function renderJokes() {
 
 // ------------------------------------------------------------------ 11. methods
 const THINKING = {
-  none: "never thinks",
+  none: "never thinks unless asked",
   off: "switched off",
-  low: "low (can't switch off)",
+  low: "low effort (can't switch off)",
   always: "always on (can't reduce)",
 };
 
+const fmtInt = d3.format(",");
+const tile = (label, value, note = "") =>
+  `<div class="tile"><div class="tile-label">${label}</div><div class="tile-value">${value}</div>${note ? `<div class="tile-note">${note}</div>` : ""}</div>`;
+const fact = (term, text) => `<dt>${term}</dt><dd>${text}</dd>`;
+const rho = (v) => (v == null ? "—" : `ρ = ${d3.format(".2f")(v)}`);
+const lines = (text) => esc(text).split("\n").join("<br>");
+
 export function renderMethods() {
-  const M = R.methods;
+  const M = RS.off.methods;
+  const Mon = RS.on?.methods;
   const el = document.getElementById("methods-body");
+  const withData = allModels().filter((m) => m.has_data);
+  const unreachable = allModels().filter((m) => !m.has_data);
+  const answers = (M.answers ?? 0) + (Mon?.answers ?? 0);
+  const cost = (M.cost_usd ?? 0) + (Mon?.cost_usd ?? 0);
+  const dates = [...new Set([...(M.run_dates ?? []), ...(Mon?.run_dates ?? [])])].sort();
+  const months = [...new Set(dates.map((d) => fmtDate(new Date(d))))];
+  const judgeNames = M.judges.map((j) => esc(model(j.key)?.display_name ?? j.key)).join(" and ") || "—";
+  const S = M.sample_sizes;
+  const agree = (a) => (a ? `${rho(a.scenario_spearman)} on scenario estimates, ${rho(a.joke_spearman)} on jokes` : "—");
+  const words = (a) =>
+    a?.words_vs_number_spearman == null
+      ? "—"
+      : `${rho(a.words_vs_number_spearman)}, and the stated number sits ${d3.format("+.1f")(a.words_vs_number_mean_gap)} points from the words-only estimate on average`;
   const qRows = R.questions
     .map(
       (q) =>
-        `<tr><td><code>${q.id}</code><br><span class="muted">${q.group} · ${q.type}</span></td><td lang="en">${q.en.map(esc).join("<br>")} <span class="muted">${esc(q.suffix_en)}</span></td><td lang="fr">${q.fr.map(esc).join("<br>")} <span class="muted">${esc(q.suffix_fr)}</span></td></tr>`,
+        `<tr><td><code>${q.id}</code><br><span class="muted">${q.group} · ${q.type}</span></td><td lang="en">${q.en.map(esc).join("<br>")}<br><span class="muted">${lines(q.suffix_en)}</span></td><td lang="fr">${q.fr.map(esc).join("<br>")}<br><span class="muted">${lines(q.suffix_fr)}</span></td></tr>`,
     )
     .join("");
   const mRows = allModels()
     .map(
       (m) =>
-        `<tr class="${m.has_data ? "" : "muted"}"><td>${modelLabel(m)}</td><td>${esc(m.tier)}${m.flagship ? " ★" : ""}</td><td>${m.release_date}${m.release_date_verified ? "" : " <span class=\"unverified\">unverified</span>"}</td><td>${esc(THINKING[m.thinking] ?? "—")}</td><td>${esc(m.route)}</td><td>${esc(m.status)}</td></tr>`,
+        `<tr class="${m.has_data ? "" : "muted"}"><td>${modelLabel(m)}</td><td>${esc(m.tier)}</td><td>${m.release_date}${m.release_date_verified ? "" : ' <span class="unverified">unverified</span>'}</td><td>${esc(THINKING[RS.off.models.find((x) => x.key === m.key)?.thinking] ?? "—")}</td><td>${m.has_data ? "answered" : "not served to our key"}</td></tr>`,
     )
     .join("");
-  const unreachable = allModels().filter((m) => !m.has_data);
   el.innerHTML = `
     <div class="caveat"><b>Read this first.</b> ${M.caveats.map(esc).join(" ")}</div>
-    <h3>Numbers</h3>
-    <div class="stat-grid wide">
-      ${tipRow("Samples per model, question and language", `${M.sample_sizes.scale_per_model_lang} (${M.sample_sizes.variants} paraphrases × ${M.sample_sizes.scale_per_model_lang / M.sample_sizes.variants} samples)`)}
-      ${tipRow("Jokes per model and language", M.sample_sizes.jokes_per_model_lang)}
-      ${tipRow("Quiz items", M.sample_sizes.quiz_items)}
-      ${tipRow("Judges", M.judges.map((j) => `${esc(j.key)} (${esc(family(j.family)?.name ?? j.family)})`).join(", ") || "—")}
-      ${tipRow("Inter-judge agreement (weighted κ, scales)", M.agreement.scale_weighted_kappa ?? "—")}
-      ${tipRow("Inter-judge agreement (Spearman, jokes)", M.agreement.joke_spearman ?? "—")}
-      ${tipRow("Question bank hash", `<code>${esc(R.meta.question_bank_hash)}</code>`)}
-      ${tipRow("Run dates", M.run_dates.length ? M.run_dates.map(esc).join(", ") : "none yet")}
-      ${tipRow("Generated", esc(R.meta.generated_at))}
+    <div class="tiles">
+      ${tile("Models", withData.length, `${esc(withData[0]?.display_name ?? "")} to ${esc(withData[withData.length - 1]?.display_name ?? "")}`)}
+      ${tile("Answers", fmtInt(answers), Mon ? `${fmtInt(M.answers ?? 0)} thinking off, ${fmtInt(Mon.answers ?? 0)} on` : "thinking off")}
+      ${tile("API cost", `$${d3.format(".2f")(cost)}`, "answers only, judging not included")}
+      ${tile("Run", months.join(", ") || "—", dates.join(", "))}
     </div>
-    ${M.agreement.note ? `<p class="muted small">${esc(M.agreement.note)}</p>` : ""}
-    <p>Self-knowledge on the main chart: <code>${esc(M.self_knowledge_scaling)}</code>. A gap of +20 points (predicting 80% and scoring 60%) plots at +1.</p>
-    <p>Every model is called through its raw API with no system prompt, one fresh single-turn conversation per call. ${M.same_family_judging ? "Judges are Claude models scoring Claude (see the caveat above)." : "No model family is ever scored by a judge from its own family."} Refusals are recorded as outcomes and never re-prompted.</p>
-    <h3>Exact prompts</h3>
-    <div class="table-wrap"><table class="data"><thead><tr><th>Question</th><th>English</th><th>French</th></tr></thead><tbody>${qRows}</tbody></table></div>
+    <dl class="facts">
+      ${fact("Samples", `${S.scenario_per_model_lang} answers per model, question and language (English and French), in each thinking setting. ${S.jokes_per_model_lang} jokes per model and language. A ${S.quiz_items}-item quiz.`)}
+      ${fact("Self-image", "Each scenario ends with a forced CHOICE between two options (no middle option) and a NUMBER from 0 to 100. The charts use the number the model states. The option order is shuffled per answer.")}
+      ${fact("Thinking off", "Each model at its lowest setting: switched off where the API allows it. Fable 5, 5.1, 5.2 and Opus 5.5 can't switch it off, so they run at low effort.")}
+      ${fact("Thinking on", "Adaptive thinking at each model's default effort. Haiku 4.5 has no adaptive mode, so it gets extended thinking with a 3,000-token budget.")}
+      ${fact("Judges", `${judgeNames}. They score jokes blind (names removed). For each scenario answer they estimate the number from the words alone, as a check on the stated number.`)}
+      ${fact("Judge agreement", `Thinking off: ${agree(M.agreement)}.${Mon ? ` Thinking on: ${agree(Mon.agreement)}.` : ""}`)}
+      ${fact("Words vs number", `Thinking off: ${words(M.agreement)}.${Mon ? ` Thinking on: ${words(Mon.agreement)}.` : ""}`)}
+      ${fact("Calls", "Raw API, no system prompt, one fresh single-turn conversation per answer, default temperature. Refusals are kept as outcomes and never asked again. Most answers went through Anthropic's Batch API.")}
+      ${fact("Version", `<span class="muted">Question bank <code>${esc(R.meta.question_bank_hash)}</code> · quiz <code>${esc(R.meta.quiz_hash ?? "—")}</code> · generated ${esc(R.meta.generated_at)}</span>`)}
+    </dl>
+    <details class="prompts"><summary>Exact prompts, English and French</summary>
+      <div class="table-wrap"><table class="data"><thead><tr><th>Question</th><th>English</th><th>French</th></tr></thead><tbody>${qRows}</tbody></table></div>
+    </details>
     <h3>Models</h3>
-    <p>${unreachable.length ? `Unreachable: ${unreachable.map((m) => esc(m.display_name)).join(", ")}.` : "All listed models were reached."} ★ = flagship (drawn on the family line). Every model ran with thinking as low as its API allows; the Thinking column says what that was.</p>
-    <div class="table-wrap"><table class="data"><thead><tr><th>Model</th><th>Tier</th><th>Released</th><th>Thinking</th><th>Route</th><th>Status</th></tr></thead><tbody>${mRows}</tbody></table></div>`;
+    <p>${unreachable.length ? `Not served to our API key: ${unreachable.map((m) => esc(m.display_name)).join(", ")}.` : "All listed models answered."}</p>
+    <div class="table-wrap"><table class="data"><thead><tr><th>Model</th><th>Tier</th><th>Released</th><th>Thinking off means</th><th>Status</th></tr></thead><tbody>${mRows}</tbody></table></div>`;
 }
 
 export function renderLegend() {

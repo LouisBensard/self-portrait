@@ -43,6 +43,7 @@ class RunSettings(BaseModel):
     max_tokens: MaxTokens
     thinking: str = "minimum"
     thinking_allowance: int = 4000
+    thinking_on_allowance: int = 6000
     quiz: QuizSettings = QuizSettings()
     timeout_s: float = 120
     retries: Retries = Retries()

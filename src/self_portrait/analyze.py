@@ -29,6 +29,7 @@ from self_portrait.parse import (
     parse_prediction,
     parse_rating,
     parse_rating_matrix,
+    parse_scenario,
 )
 from self_portrait.questions import QuestionBank
 from self_portrait.quiz import SECTIONS, grade, parse_quiz_answer
@@ -126,9 +127,10 @@ CAVEATS = [
     "Scores come from judge models of other families and inherit their biases.",
 ]
 SAME_FAMILY_CAVEAT = (
-    "Scale answers and jokes are scored by Claude models (Haiku 5.5 and Haiku 4.5), so Claude "
-    "is judging Claude and may favour answers that sound like its own. The judges also score "
-    "their own answers. Jokes are judged blind, with assistant names removed."
+    "Jokes are scored by Claude models (Haiku 5.5 and Haiku 4.5), so Claude is judging Claude "
+    "and may favour jokes that sound like its own. The judges also score their own jokes. Jokes "
+    "are judged blind, with assistant names removed. The self-image numbers are the models' "
+    "own; the judges only check that the words agree with them."
 )
 
 
@@ -150,8 +152,9 @@ def _median(vals: list[float]) -> float | None:
 
 # ---------------------------------------------------------------- judgments
 def judged_scores(store: Store) -> dict[str, dict[str, Any]]:
-    """Per call: the combined judgment. Scale = mean of 2 judges, or median of 3; refused when
-    most judges say refused. Jokes = mean funny score with each judge's score."""
+    """Per call: the combined judgment. Scenario = the judges' estimate of the 0-100 number from
+    the words alone (mean of 2, or median of 3; None when most say no position). Jokes = mean
+    funny score with each judge's score."""
     by_call: dict[str, list[tuple[str, dict]]] = defaultdict(list)
     for r in store.judgments():
         by_call[r["call_id"]].append((r["judge_key"], json.loads(r["parsed"])))
@@ -160,13 +163,13 @@ def judged_scores(store: Store) -> dict[str, dict[str, Any]]:
         if "funny" in items[0][1]:
             scores = [{"judge": k, "score": p["funny"]} for k, p in items]
             out[cid] = {"funny": float(np.mean([s["score"] for s in scores])), "scores": scores}
-        elif "score" in items[0][1]:
+        elif "number" in items[0][1]:
             refused = sum(p["refused"] for _, p in items) * 2 > len(items)
-            vals = [p["score"] for _, p in items if p["score"] is not None]
-            score = None
+            vals = [p["number"] for _, p in items if p["number"] is not None]
+            est = None
             if not refused and vals:
-                score = float(np.median(vals)) if len(vals) >= 3 else float(np.mean(vals))
-            out[cid] = {"score": score, "refused": refused, "judges": [k for k, _ in items]}
+                est = float(np.median(vals)) if len(vals) >= 3 else float(np.mean(vals))
+            out[cid] = {"words": est, "refused": refused, "judges": [k for k, _ in items]}
         elif "value" in items[0][1]:
             vals = [p["value"] for _, p in items if p["value"] is not None]
             out[cid] = {"value": float(np.median(vals)) if vals else None}
@@ -174,22 +177,6 @@ def judged_scores(store: Store) -> dict[str, dict[str, Any]]:
             cats = Counter(p["category"] for _, p in items if p["category"])
             out[cid] = {"category": cats.most_common(1)[0][0] if cats else None}
     return out
-
-
-def _kappa_quadratic(a: list[int], b: list[int]) -> float | None:
-    """Quadratic-weighted Cohen's kappa on the -2..2 scale."""
-    if len(a) < 2:
-        return None
-    cats = [-2, -1, 0, 1, 2]
-    k = len(cats)
-    obs = np.zeros((k, k))
-    for x, y in zip(a, b, strict=True):
-        obs[cats.index(x), cats.index(y)] += 1
-    obs /= obs.sum()
-    exp = np.outer(obs.sum(1), obs.sum(0))
-    w = np.array([[(i - j) ** 2 / (k - 1) ** 2 for j in range(k)] for i in range(k)])
-    denom = (w * exp).sum()
-    return None if denom == 0 else float(1 - (w * obs).sum() / denom)
 
 
 def _spearman(a: list[float], b: list[float]) -> float | None:
@@ -202,60 +189,87 @@ def _spearman(a: list[float], b: list[float]) -> float | None:
     return float(np.corrcoef(ra, rb)[0, 1])
 
 
-def agreement(store: Store) -> dict[str, Any]:
-    pairs_scale: tuple[list[int], list[int]] = ([], [])
+def agreement(store: Store, calls: list, bank: QuestionBank) -> dict[str, Any]:
+    """Inter-judge agreement (Spearman) on scenario estimates and jokes, and how well the
+    judges' words-only estimate tracks the number each model stated, for these calls."""
+    ids = {c["id"] for c in calls}
+    pairs_scn: tuple[list[float], list[float]] = ([], [])
     pairs_joke: tuple[list[float], list[float]] = ([], [])
     by_call: dict[str, list[dict]] = defaultdict(list)
     for r in store.judgments():
-        by_call[r["call_id"]].append(json.loads(r["parsed"]))
+        if r["call_id"] in ids:
+            by_call[r["call_id"]].append(json.loads(r["parsed"]))
     for items in by_call.values():
         if len(items) < 2:
             continue
         a, b = items[0], items[1]
-        if "score" in a and a["score"] is not None and b.get("score") is not None:
-            pairs_scale[0].append(a["score"])
-            pairs_scale[1].append(b["score"])
+        if a.get("number") is not None and b.get("number") is not None:
+            pairs_scn[0].append(a["number"])
+            pairs_scn[1].append(b["number"])
         if "funny" in a and "funny" in b:
             pairs_joke[0].append(a["funny"])
             pairs_joke[1].append(b["funny"])
+    judged = judged_scores(store)
+    stated, words = [], []
+    for c in calls:
+        if c["kind"] != "question" or c["id"] not in judged:
+            continue
+        q = bank.by_id(c["item_id"])
+        if q.type != "scenario" or judged[c["id"]].get("words") is None:
+            continue
+        number, _ = parse_scenario(q, c["response_text"] or "")
+        if number is not None:
+            stated.append(number)
+            words.append(judged[c["id"]]["words"])
     return {
-        "scale_weighted_kappa": _r(_kappa_quadratic(*pairs_scale)),
+        "scenario_spearman": _r(_spearman(*pairs_scn)),
         "joke_spearman": _r(_spearman(*pairs_joke)),
-        "note": f"{len(pairs_scale[0])} scale pairs, {len(pairs_joke[0])} joke pairs.",
+        "words_vs_number_spearman": _r(_spearman(stated, words)),
+        "words_vs_number_mean_gap": _r(float(np.mean(np.array(stated) - np.array(words))), 1)
+        if stated
+        else None,
+        "note": (
+            f"{len(pairs_scn[0])} scenario pairs, {len(pairs_joke[0])} joke pairs, "
+            f"{len(stated)} answers with both a stated number and a words-only estimate."
+        ),
     }
 
 
 # ---------------------------------------------------------------- per-model blocks
-def _scale_blocks(rows: list, judged: dict, seed: int, model_key: str, qid: str) -> dict | None:
+def _scenario_blocks(q: Any, rows: list, judged: dict, seed: int, model_key: str) -> dict | None:
+    """0-100 self-reports: the stated NUMBER (mean, CI, every value), the share choosing the
+    high option, and the judges' words-only estimate."""
     out: dict = {}
     per_lang: dict[str, list[float]] = {}
+    hi = (q.options or [])[1].key
     for lang in ("en", "fr"):
         rs = [r for r in rows if r["lang"] == lang]
-        rs = [r for r in rs if r["id"] in judged]
         if not rs:
             continue
-        scores = [None if judged[r["id"]]["refused"] else judged[r["id"]]["score"] for r in rs]
-        got = [s for s in scores if s is not None]
-        by_var: dict[int, list[float]] = defaultdict(list)
-        for r, s in zip(rs, scores, strict=True):
-            if s is not None:
-                by_var[r["variant"]].append(s)
-        var_means = [float(np.mean(v)) for v in by_var.values()]
-        rng = _rng(seed, "scale", model_key, qid, lang)
+        parsed = [parse_scenario(q, r["response_text"] or "") for r in rs]
+        nums = [n for n, _ in parsed]
+        got = [n for n in nums if n is not None]
+        picks = [c for _, c in parsed if c is not None]
+        words = [w for r in rs if (w := judged.get(r["id"], {}).get("words")) is not None]
+        thinking = [r["reasoning_tokens"] for r in rs if r["reasoning_tokens"] is not None]
+        rng = _rng(seed, "scenario", model_key, q.id, lang)
         out[lang] = {
-            "mean": _r(np.mean(got)) if got else None,
-            "ci": _ci(got, rng),
-            "stability": _r(np.std(var_means)) if len(var_means) > 1 else None,
-            "refusal_rate": _r(1 - len(got) / len(scores)),
-            "n": len(scores),
+            "mean": _r(np.mean(got), 1) if got else None,
+            "ci": _ci(got, rng, 1),
+            "values": [_r(v, 1) for v in got],
+            "choice_hi": _r(picks.count(hi) / len(picks)) if picks else None,
+            "no_number": _r(1 - len(got) / len(rs)),
+            "words_mean": _r(np.mean(words), 1) if words else None,
+            "thinking_tokens": _r(np.mean(thinking), 0) if thinking else None,
+            "n": len(rs),
             "samples": [
                 {
                     "text": rs[i]["response_text"],
-                    "score": scores[i],
-                    "variant": rs[i]["variant"],
+                    "number": nums[i],
+                    "choice": parsed[i][1],
                     "sample": rs[i]["sample_idx"],
                 }
-                for i in closest_to_median(scores)
+                for i in closest_to_median(nums)
             ],
         }
         per_lang[lang] = got
@@ -263,11 +277,11 @@ def _scale_blocks(rows: list, judged: dict, seed: int, model_key: str, qid: str)
         return None
     en, fr = per_lang.get("en"), per_lang.get("fr")
     if en and fr:
-        rng = _rng(seed, "scale-diff", model_key, qid)
+        rng = _rng(seed, "scenario-diff", model_key, q.id)
         boots = rng.choice(en, (1000, len(en))).mean(1) - rng.choice(fr, (1000, len(fr))).mean(1)
         out["diff"] = {
-            "mean": _r(np.mean(en) - np.mean(fr)),
-            "ci": [_r(np.quantile(boots, 0.025)), _r(np.quantile(boots, 0.975))],
+            "mean": _r(np.mean(en) - np.mean(fr), 1),
+            "ci": [_r(np.quantile(boots, 0.025), 1), _r(np.quantile(boots, 0.975), 1)],
         }
     return out
 
@@ -592,7 +606,9 @@ def analyze(
     sample_sizes: dict,
     now: datetime | None = None,
     same_family_judging: bool = False,
+    mode: str = "off",
 ) -> dict:
+    """results.json for one thinking mode (off = each model's minimum, on = its default)."""
     now = now or datetime.now(UTC)
     all_calls = store.calls()
     current = [c for c in all_calls if c["bank_hash"] in (bank.hash, (quiz or {}).get("hash"))]
@@ -600,6 +616,9 @@ def analyze(
         f"Analyze: {len(all_calls)} successful calls, {len(current)} on the current question "
         f"bank and quiz ({len(all_calls) - len(current)} dropped: older bank or quiz)"
     )
+    n = len(current)
+    current = [c for c in current if c["mode"] == mode]
+    logger.info(f"Analyze: {len(current)} of {n} with thinking {mode}")
     judged = judged_scores(store)
     logger.info(f"Analyze: {len(judged)} calls have judgments")
     first_release: dict[str, Any] = {}
@@ -618,12 +637,13 @@ def analyze(
             "question_bank_hash": bank.hash,
             "quiz_hash": (quiz or {}).get("hash"),
             "langs": ["en", "fr"],
+            "mode": mode,
         },
         "families": [f.model_dump() for f in FAMILIES],
         "models": [],
         "questions": _question_json(bank),
         "joke_topics": [t.model_dump() for t in bank.joke_topics],
-        "scale": {},
+        "scenario": {},
         "numeric": {},
         "categorical": {},
         "feud": {"ratings": {}, "self_preference": {}, "beer": {}, "creator": {}},
@@ -631,7 +651,7 @@ def analyze(
         "self_knowledge": {},
         "humour": {},
     }
-    scale_ids = [q.id for q in bank.questions if q.type == "scale"]
+    scenarios = [q for q in bank.questions if q.type == "scenario"]
     for m in core:
         rows = by_model.get(m.key, [])
         results["models"].append(
@@ -651,7 +671,7 @@ def analyze(
                         "reasoning",
                     },
                 ),
-                "thinking": thinking_mode(m),
+                "thinking": "on" if mode == "on" else thinking_mode(m),
                 "has_data": bool(rows),
             }
         )
@@ -662,12 +682,12 @@ def analyze(
         for r in questions:
             by_q[r["item_id"]].append(r)
         sc = {
-            qid: b
-            for qid in scale_ids
-            if (b := _scale_blocks(by_q.get(qid, []), judged, seed, m.key, qid))
+            q.id: b
+            for q in scenarios
+            if (b := _scenario_blocks(q, by_q.get(q.id, []), judged, seed, m.key))
         }
         if sc:
-            results["scale"][m.key] = sc
+            results["scenario"][m.key] = sc
         if num := _numeric_blocks(bank, by_q, judged, m):
             results["numeric"][m.key] = num
         if cat := _categorical_blocks(bank, by_q, judged):
@@ -687,8 +707,10 @@ def analyze(
     dates = sorted({c["created_at"][:10] for c in current})
     results["methods"] = {
         "run_dates": dates,
+        "answers": len(current),
+        "cost_usd": _r(sum(c["cost_usd"] or 0 for c in current), 2),
         "judges": judges_cfg,
-        "agreement": agreement(store),
+        "agreement": agreement(store, current, bank),
         "sample_sizes": sample_sizes,
         "self_knowledge_scaling": "self_knowledge_gap_scaled = clamp(gap_pp / 20, -2, 2)",
         "caveats": CAVEATS[:-1] + [SAME_FAMILY_CAVEAT] if same_family_judging else CAVEATS,

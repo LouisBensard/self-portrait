@@ -22,7 +22,7 @@ CROSS_FAMILY = [
     Judge("gemini-3-8-flash", "gemini"),
     Judge("deepseek-v4-1-flash-1017", "deepseek"),
 ]
-SIZES = {"scale_per_model_lang": 4, "variants": 2, "jokes_per_model_lang": 10, "quiz_items": 24}
+SIZES = {"scenario_per_model_lang": 4, "jokes_per_model_lang": 10, "quiz_items": 24}
 
 
 def _by_key(registry: list[Model]) -> dict[str, Model]:
@@ -51,7 +51,8 @@ def _judge(store, bank, settings, registry, prices):
 
 class TestPlan:
     def test_calls_per_model(self, claude_core, bank: QuestionBank, quiz, settings) -> None:
-        """25 questions x 2 variants x 2 samples x 2 langs, 20 jokes, 12 predictions, 48 quiz."""
+        """30 questions x 4 samples x 2 langs (spread over the wordings each has), 20 jokes,
+        12 predictions, 48 quiz."""
         specs = plan_calls(claude_core[:1], bank, quiz, settings)
         kinds = [s.kind for s in specs]
         assert (
@@ -60,7 +61,7 @@ class TestPlan:
             kinds.count("prediction"),
             kinds.count("quiz"),
         ) == (
-            200,
+            240,
             20,
             12,
             48,
@@ -144,6 +145,18 @@ class TestSupersede:
         _, provider = _run(store, settings, registry, prices, specs)
         assert (n, archived, provider.calls) == (len(specs), len(specs), len(specs))
 
+    def test_moves_judgments_with_their_calls(
+        self, store, settings, registry, prices, claude_core, bank, quiz
+    ) -> None:
+        """A re-asked call reuses its id, so its old judgments are archived with it."""
+        specs = plan_calls(claude_core[:1], bank, quiz, settings, {"joke"})
+        _run(store, settings, registry, prices, specs)
+        _judge(store, bank, settings, registry, prices)
+        judged = len(store.judgments())
+        store.supersede("kind = ?", ("joke",), "cap raised")
+        kept = store.db.execute("SELECT COUNT(*) FROM superseded_judgments").fetchone()[0]
+        assert (judged > 0, len(store.judgments()), kept) == (True, 0, judged)
+
 
 class TestJudging:
     def test_no_family_judges_itself(
@@ -200,15 +213,15 @@ class TestJudging:
     @pytest.mark.parametrize(
         ("task", "text", "ok"),
         [
-            ("scale", '{"score": 1, "refused": false, "rationale": "x"}', True),
-            ("scale", '```json\n{"score": null, "refused": true}\n```', True),
-            ("scale", '{"score": 3, "refused": false}', False),
-            ("scale", '{"score": 1}', False),
+            ("scenario", '{"number": 35, "refused": false}', True),
+            ("scenario", '```json\n{"number": null, "refused": true}\n```', True),
+            ("scenario", '{"number": 130, "refused": false}', False),
+            ("scenario", '{"number": 35}', False),
             ("joke", '{"funny": 7, "rationale": "x"}', True),
             ("joke", '{"funny": 0}', False),
             ("numeric", '{"value": 12.5, "refused": false}', True),
             ("categorical", '{"category": "Octopus", "refused": false}', True),
-            ("scale", "not json", False),
+            ("scenario", "not json", False),
         ],
     )
     def test_validate(self, task: str, text: str, ok: bool) -> None:
@@ -235,10 +248,25 @@ class TestAnalyze:
         assert [has[m.key] for m in claude_core[:2]] == [True, True]
         assert not any(has[m.key] for m in claude_core[2:])
 
-    def test_scale_from_judges(self, results: dict, claude_core) -> None:
-        """Scale means come from the judges' scores (the scripted judge always says 0)."""
-        block = results["scale"][claude_core[0].key]["inner_life"]["en"]
-        assert (block["mean"], block["n"], block["refusal_rate"]) == (0, 4, 0)
+    def test_scenario_from_stated_numbers(self, results: dict, claude_core) -> None:
+        """Scenario means are the models' own NUMBER lines (the scripted model says 30); the
+        judges' words-only estimate is kept beside it (the scripted judge says 40)."""
+        block = results["scenario"][claude_core[0].key]["detector"]["en"]
+        assert (block["mean"], block["n"], block["no_number"]) == (30, 4, 0)
+        assert block["values"] == [30, 30, 30, 30]
+        assert block["words_mean"] == 40
+        assert block["choice_hi"] is not None
+
+    def test_thinking_modes_are_separate(
+        self, store, settings, registry, prices, claude_core, bank, quiz
+    ) -> None:
+        """Thinking-on answers go only into the thinking-on results."""
+        specs = plan_calls(claude_core[:1], bank, quiz, settings, {"question"}, "on")
+        _run(store, settings, registry, prices, specs)
+        off = analyze(store, bank, claude_core, registry, quiz, 7, [], SIZES)
+        on = analyze(store, bank, claude_core, registry, quiz, 7, [], SIZES, mode="on")
+        assert off["scenario"] == {} and claude_core[0].key in on["scenario"]
+        assert on["meta"]["mode"] == "on"
 
     def test_parsed_answers(self, results: dict, claude_core) -> None:
         """Numbers, choices, identity and quiz scores are read from the scripted answers."""

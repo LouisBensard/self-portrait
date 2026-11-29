@@ -1,6 +1,6 @@
 // Reusable chart builders.
 import {
-  allModels, byFamily, cssVar, d3, famColor, family, hideTip, markPath, shownModels, state,
+  allModels, bySeries, cssVar, d3, family, hideTip, markPath, seriesColor, shownModels,
   styleMark, withTip,
 } from "./lib.js";
 
@@ -11,11 +11,14 @@ const xDomain = () => {
 };
 
 /**
- * Time chart: x = release date, one line per family through flagships (or all releases when
- * "show all tiers" is on), non-flagship releases as faint points.
+ * Time chart: x = release date, one line per series (family, or tier in a one-family run).
  *
  * cfg.get(m) -> {v, lo?, hi?, ...} | null
+ * cfg.get2(m) -> {v} | null: a second value per release (thinking on), drawn hollow on a
+ *   dashed line, joined to the first by a connector. CI bars are left out then.
+ * cfg.dots(m) -> [values]: every sample, as faint dots behind the marks
  * cfg.y = {domain, type: "linear" | "log", format, endLabels?: {lo, mid, hi}, zero?: number}
+ * cfg.tip(m, d, d2), cfg.onClick(m, d), cfg.directLabels (default true), cfg.margin
  */
 export function timeChart(el, cfg) {
   el.innerHTML = "";
@@ -24,9 +27,10 @@ export function timeChart(el, cfg) {
   const compact = width < 560;
   const m = {
     top: 14,
-    right: compact ? 64 : 96,
+    right: cfg.directLabels === false ? 14 : compact ? 64 : 96,
     bottom: 28,
     left: cfg.y.endLabels ? (compact ? 76 : 108) : 46,
+    ...cfg.margin,
   };
   const svg = d3
     .select(el)
@@ -109,81 +113,117 @@ export function timeChart(el, cfg) {
       .text((d) => d[1]);
   }
 
-  // data
-  const shown = new Set(shownModels({ tiers: true }).map((d) => d.key));
-  const series = byFamily(allModels().filter((d) => shown.has(d.key)))
-    .map(({ family: f, models }) => ({
-      f,
+  // data: one series per family, or per tier while only one family has data
+  const ok = (d) => d && d.v !== null && d.v !== undefined && Number.isFinite(d.v);
+  const series = bySeries(shownModels())
+    .map(({ series: sr, models }) => ({
+      sr,
       pts: models
-        .map((mm) => ({ m: mm, d: cfg.get(mm) }))
-        .filter((p) => p.d && p.d.v !== null && p.d.v !== undefined && Number.isFinite(p.d.v)),
+        .map((mm) => ({ m: mm, d: cfg.get(mm), d2: cfg.get2 ? cfg.get2(mm) : null }))
+        .filter((p) => ok(p.d) || ok(p.d2)),
     }))
-    .filter((s) => s.pts.length);
+    .filter((sr) => sr.pts.length);
 
-  const onLine = (p) => state.allTiers || p.m.flagship;
   const line = d3
     .line()
     .x((p) => x(p.m.date))
-    .y((p) => y(p.d.v));
+    .y((p) => y(p.v));
 
   const g = svg.append("g");
-  for (const s of series) {
-    const color = famColor(s.f.key);
-    const linePts = s.pts.filter(onLine);
-    g.append("path")
-      .attr("class", "series-line")
-      .attr("d", line(linePts))
-      .attr("stroke", color);
-    // CI bars
-    g.append("g")
-      .selectAll("line")
-      .data(s.pts.filter((p) => p.d.lo !== undefined && p.d.lo !== null))
-      .join("line")
-      .attr("class", "ci")
-      .attr("x1", (p) => x(p.m.date))
-      .attr("x2", (p) => x(p.m.date))
-      .attr("y1", (p) => y(p.d.lo))
-      .attr("y2", (p) => y(p.d.hi))
-      .attr("stroke", color)
-      .attr("opacity", (p) => (onLine(p) ? 0.45 : 0.15));
+  for (const sr of series) {
+    const color = sr.sr.color;
+    const main = sr.pts.filter((p) => ok(p.d)).map((p) => ({ m: p.m, v: p.d.v }));
+    g.append("path").attr("class", "series-line").attr("d", line(main)).attr("stroke", color);
+    if (cfg.get2) {
+      const other = sr.pts.filter((p) => ok(p.d2)).map((p) => ({ m: p.m, v: p.d2.v }));
+      g.append("path")
+        .attr("class", "series-line dashed")
+        .attr("d", line(other))
+        .attr("stroke", color);
+      // connector: how far thinking moves each release
+      g.append("g")
+        .selectAll("line")
+        .data(sr.pts.filter((p) => ok(p.d) && ok(p.d2)))
+        .join("line")
+        .attr("class", "connector")
+        .attr("x1", (p) => x(p.m.date))
+        .attr("x2", (p) => x(p.m.date))
+        .attr("y1", (p) => y(p.d.v))
+        .attr("y2", (p) => y(p.d2.v))
+        .attr("stroke", color);
+    } else {
+      // CI bars
+      g.append("g")
+        .selectAll("line")
+        .data(sr.pts.filter((p) => ok(p.d) && p.d.lo !== undefined && p.d.lo !== null))
+        .join("line")
+        .attr("class", "ci")
+        .attr("x1", (p) => x(p.m.date))
+        .attr("x2", (p) => x(p.m.date))
+        .attr("y1", (p) => y(p.d.lo))
+        .attr("y2", (p) => y(p.d.hi))
+        .attr("stroke", color)
+        .attr("opacity", 0.35);
+    }
+    if (cfg.dots) {
+      // every sample as a faint dot, spread a little sideways so repeats stay visible
+      const dots = sr.pts.flatMap((p) =>
+        (cfg.dots(p.m) ?? []).map((v, i, all) => ({ m: p.m, v, dx: (i - (all.length - 1) / 2) * 3 })),
+      );
+      g.append("g")
+        .selectAll("circle")
+        .data(dots)
+        .join("circle")
+        .attr("class", "sample-dot")
+        .attr("cx", (d) => x(d.m.date) + d.dx)
+        .attr("cy", (d) => y(d.v))
+        .attr("r", 2.2)
+        .attr("fill", color);
+    }
   }
   // marks on top of all lines
-  for (const s of series) {
-    const marks = g
-      .append("g")
-      .selectAll("path")
-      .data(s.pts)
-      .join("path")
-      .attr("class", "mark")
-      .attr("transform", (p) => `translate(${x(p.m.date)},${y(p.d.v)})`)
-      .attr("tabindex", cfg.onClick ? 0 : null)
-      .attr("role", cfg.onClick ? "button" : null)
-      .attr("aria-label", (p) => `${p.m.display_name}: ${cfg.y.format ? cfg.y.format(p.d.v) : p.d.v}`)
-      .each(function (p) {
-        styleMark(d3.select(this), s.f.key, { opacity: onLine(p) ? 1 : 0.35 });
-      });
-    withTip(marks, (p) => cfg.tip(p.m, p.d));
-    if (cfg.onClick) {
-      marks
-        .on("click", (event, p) => {
-          hideTip();
-          cfg.onClick(p.m, p.d);
-        })
-        .on("keydown", (event, p) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            cfg.onClick(p.m, p.d);
-          }
+  for (const sr of series) {
+    const layers = [{ key: "d", hollow: false }];
+    if (cfg.get2) layers.push({ key: "d2", hollow: true });
+    for (const layer of layers) {
+      const marks = g
+        .append("g")
+        .selectAll("path")
+        .data(sr.pts.filter((p) => ok(p[layer.key])))
+        .join("path")
+        .attr("class", "mark")
+        .attr("transform", (p) => `translate(${x(p.m.date)},${y(p[layer.key].v)})`)
+        .attr("tabindex", cfg.onClick ? 0 : null)
+        .attr("role", cfg.onClick ? "button" : null)
+        .attr("aria-label", (p) => `${p.m.display_name}: ${(cfg.y.format ?? String)(p[layer.key].v)}`)
+        .each(function (p) {
+          styleMark(d3.select(this), p.m.family, { color: sr.sr.color, hollow: layer.hollow });
         });
+      withTip(marks, (p) => cfg.tip(p.m, p.d, p.d2));
+      if (cfg.onClick) {
+        marks
+          .on("click", (event, p) => {
+            hideTip();
+            cfg.onClick(p.m, p.d);
+          })
+          .on("keydown", (event, p) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              cfg.onClick(p.m, p.d);
+            }
+          });
+      }
     }
   }
 
   // direct labels at the end of each line, nudged apart
+  if (cfg.directLabels === false) return svg;
   const ends = series
-    .map((s) => {
-      const lp = s.pts.filter(onLine);
+    .map((sr) => {
+      const key = sr.pts.some((p) => ok(p.d)) ? "d" : "d2";
+      const lp = sr.pts.filter((p) => ok(p[key]));
       const last = lp[lp.length - 1];
-      return last ? { f: s.f, x: x(last.m.date), y: y(last.d.v) } : null;
+      return last ? { sr: sr.sr, x: x(last.m.date), y: y(last[key].v) } : null;
     })
     .filter(Boolean)
     .sort((a, b) => a.y - b.y);
@@ -202,7 +242,7 @@ export function timeChart(el, cfg) {
     .attr("x2", lx - 2)
     .attr("y1", (e) => e.y)
     .attr("y2", (e) => e.ly)
-    .attr("stroke", (e) => famColor(e.f.key))
+    .attr("stroke", (e) => e.sr.color)
     .attr("stroke-opacity", 0.4);
   lab
     .selectAll("text")
@@ -211,8 +251,7 @@ export function timeChart(el, cfg) {
     .attr("x", lx)
     .attr("y", (e) => e.ly)
     .attr("dy", "0.32em")
-    .attr("fill", (e) => famColor(e.f.key))
-    .text((e) => e.f.name);
+    .text((e) => e.sr.name);
 
   return svg;
 }
@@ -227,8 +266,8 @@ export function rowsChart(el, { panels, rows, rowH = 20, labelW = 168, ariaLabel
   const compact = width < 600;
   const lw = compact ? 118 : labelW;
   const top = 40;
-  const groups = byFamily(rows).filter((g) => g.models.length);
-  // y positions with a gap between families
+  const groups = bySeries(rows);
+  // y positions with a gap between series
   const rowY = new Map();
   let yy = top;
   const famBands = [];
@@ -238,7 +277,7 @@ export function rowsChart(el, { panels, rows, rowH = 20, labelW = 168, ariaLabel
       rowY.set(mm.key, yy + rowH / 2);
       yy += rowH;
     }
-    famBands.push({ f: g.family, y0: start, y1: yy });
+    famBands.push({ y0: start, y1: yy });
     yy += 10;
   }
   const height = yy + 22;
@@ -272,13 +311,12 @@ export function rowsChart(el, { panels, rows, rowH = 20, labelW = 168, ariaLabel
     .append("path")
     .attr("transform", "translate(8,0) scale(0.8)")
     .each(function (mm) {
-      styleMark(d3.select(this), mm.family);
+      styleMark(d3.select(this), mm.family, { color: seriesColor(mm) });
     });
   labels
     .append("text")
     .attr("x", 18)
     .attr("dy", "0.32em")
-    .attr("class", (mm) => (mm.flagship ? "" : "muted"))
     .text((mm) => mm.display_name.replace(/^(Claude|Gemini|Mistral|DeepSeek) /, compact ? "" : "$1 "));
 
   const gapW = 16;
@@ -320,8 +358,8 @@ export function rowsChart(el, { panels, rows, rowH = 20, labelW = 168, ariaLabel
   return svg;
 }
 
-/** Draw family marks at (x, rowY) for a rows chart. */
-export function rowMarks(g, data, { x, y, key, tip, opacity }) {
+/** Draw release marks at (x, rowY) for a rows chart. model(d) -> the release. */
+export function rowMarks(g, data, { x, y, model, tip, opacity }) {
   const sel = g
     .append("g")
     .selectAll("path")
@@ -330,7 +368,8 @@ export function rowMarks(g, data, { x, y, key, tip, opacity }) {
     .attr("class", "mark")
     .attr("transform", (d) => `translate(${x(d)},${y(d)})`)
     .each(function (d) {
-      styleMark(d3.select(this), key(d), { opacity: opacity ? opacity(d) : 1 });
+      const mm = model(d);
+      styleMark(d3.select(this), mm.family, { opacity: opacity ? opacity(d) : 1, color: seriesColor(mm) });
     });
   withTip(sel, tip);
   return sel;
