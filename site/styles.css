@@ -126,15 +126,6 @@ svg text { fill: var(--fg); font-size: 11.5px; }
 .connector { stroke-width: 1.5; opacity: 0.5; }
 .sample-dot { opacity: 0.22; pointer-events: none; }
 
-/* self-image small multiples */
-.group-title { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 0 6px; }
-.sm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px 22px; }
-.sm { margin: 0; }
-.sm figcaption { display: flex; flex-direction: column; gap: 1px; margin-bottom: 2px; }
-.sm-title { font-size: 0.98rem; font-weight: 700; }
-.sm-scale { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
-.sm-q { font-size: 0.8rem; color: var(--muted); margin: 2px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.sm-q:hover { -webkit-line-clamp: unset; }
 .band { fill: var(--bg-2); opacity: 0.55; }
 .row-labels text { font-size: 11.5px; }
 .row-labels text.muted { fill: var(--muted); }

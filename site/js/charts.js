@@ -18,7 +18,7 @@ const xDomain = () => {
  *   dashed line, joined to the first by a connector. CI bars are left out then.
  * cfg.dots(m) -> [values]: every sample, as faint dots behind the marks
  * cfg.y = {domain, type: "linear" | "log", format, endLabels?: {lo, mid, hi}, zero?: number}
- * cfg.tip(m, d, d2), cfg.onClick(m, d), cfg.directLabels (default true), cfg.margin
+ * cfg.tip(m, d, d2), cfg.onClick(m, d)
  */
 export function timeChart(el, cfg) {
   el.innerHTML = "";
@@ -27,10 +27,10 @@ export function timeChart(el, cfg) {
   const compact = width < 560;
   const m = {
     top: 14,
-    right: cfg.directLabels === false ? 14 : compact ? 64 : 96,
+    right: compact ? 64 : 96,
     bottom: 28,
-    left: cfg.y.endLabels ? (compact ? 76 : 108) : 46,
-    ...cfg.margin,
+    // narrow screens: end labels go inside the plot, so they need no margin
+    left: cfg.y.endLabels && !compact ? 108 : 46,
   };
   const svg = d3
     .select(el)
@@ -106,10 +106,11 @@ export function timeChart(el, cfg) {
       .selectAll("text")
       .data(labels)
       .join("text")
-      .attr("x", m.left - 26)
+      .attr("x", compact ? m.left + 4 : m.left - 26)
       .attr("y", (d) => y(d[0]))
-      .attr("dy", "0.32em")
-      .attr("text-anchor", "end")
+      // inside the plot: the top label sits below its line, the others above theirs
+      .attr("dy", (d, i) => (!compact ? "0.32em" : i === 2 ? "1.1em" : "-0.45em"))
+      .attr("text-anchor", compact ? "start" : "end")
       .text((d) => d[1]);
   }
 
@@ -217,7 +218,6 @@ export function timeChart(el, cfg) {
   }
 
   // direct labels at the end of each line, nudged apart
-  if (cfg.directLabels === false) return svg;
   const ends = series
     .map((sr) => {
       const key = sr.pts.some((p) => ok(p.d)) ? "d" : "d2";

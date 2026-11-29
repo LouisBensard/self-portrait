@@ -8,7 +8,7 @@ function renderAll() {
   useMode(state.mode);
   S.renderLegend();
   S.renderScenarios();
-  S.renderGlance();
+  S.renderGlance(rerenderSelfImage);
   S.renderBody();
   S.renderAnimalsFoods();
   S.renderColours();
@@ -18,6 +18,11 @@ function renderAll() {
   S.renderSelfKnowledge();
   S.renderMethods();
   S.diffNotes();
+}
+
+function rerenderSelfImage() {
+  S.renderScenarios();
+  S.renderGlance(rerenderSelfImage);
 }
 
 function wireToggle(attr, onPick) {
@@ -112,6 +117,7 @@ async function main() {
   }
   document.getElementById("mock-badge").hidden = !RS.off.meta.mock;
   document.body.classList.toggle("is-mock", Boolean(RS.off.meta.mock));
+  S.renderScenarioPills(rerenderSelfImage);
   S.renderSKPills(S.renderSelfKnowledge);
   S.renderJokeSelect();
   wireControls();
