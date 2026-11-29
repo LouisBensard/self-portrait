@@ -1,17 +1,18 @@
-// Entry point: load results.json, wire global controls, render every section.
-import { applyTheme, closePanel, hideTip, onSystemThemeChange, setResults, state, R } from "./js/lib.js";
+// Entry point: load results.json (thinking off) and results-on.json (thinking on), wire the
+// global controls, render every section.
+import { RS, applyTheme, closePanel, hideTip, onSystemThemeChange, setResults, state, useMode } from "./js/lib.js";
 import * as S from "./js/sections.js";
 
 function renderAll() {
   applyTheme();
+  useMode(state.mode);
   S.renderLegend();
-  S.renderHero();
-  S.renderProfile(rerenderHeroAndProfile);
+  S.renderScenarios();
+  S.renderGlance();
   S.renderBody();
   S.renderAnimalsFoods();
   S.renderColours();
   S.renderVibes();
-  S.renderRisk();
   S.renderFeud();
   S.renderIdentity();
   S.renderSelfKnowledge();
@@ -19,23 +20,45 @@ function renderAll() {
   S.diffNotes();
 }
 
-function rerenderHeroAndProfile() {
-  S.renderHero();
-  S.renderProfile(rerenderHeroAndProfile);
-}
-
-function wireControls() {
-  document.querySelectorAll("[data-lang]").forEach((b) =>
+function wireToggle(attr, onPick) {
+  const buttons = document.querySelectorAll(`[data-${attr}]`);
+  buttons.forEach((b) =>
     b.addEventListener("click", () => {
-      state.lang = b.dataset.lang;
-      document.querySelectorAll("[data-lang]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      onPick(b.dataset[attr]);
       renderAll();
     }),
   );
-  document.getElementById("all-tiers").addEventListener("change", (e) => {
-    state.allTiers = e.target.checked;
-    renderAll();
+}
+
+/** Highlight the ribbon link of the section in view. */
+function wireRibbon() {
+  const links = new Map([...document.querySelectorAll(".ribbon a")].map((a) => [a.hash.slice(1), a]));
+  const seen = new Map();
+  const io = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((e) => seen.set(e.target.id, e.isIntersecting));
+      const current = [...links.keys()].reverse().find((id) => seen.get(id));
+      links.forEach((a, id) => a.toggleAttribute("aria-current", id === current));
+      links.get(current)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    },
+    { rootMargin: "-130px 0px -55% 0px" },
+  );
+  links.forEach((_, id) => {
+    const el = document.getElementById(id);
+    if (el) io.observe(el);
   });
+}
+
+function wireControls() {
+  wireToggle("lang", (v) => (state.lang = v));
+  wireToggle("mode", (v) => (state.mode = v));
+  if (!RS.on) {
+    document.querySelectorAll('[data-mode="on"], [data-mode="both"]').forEach((b) => {
+      b.disabled = true;
+      b.title = "Thinking-on answers not collected yet";
+    });
+  }
   const themeBtn = document.getElementById("theme-btn");
   const order = ["auto", "light", "dark"];
   themeBtn.addEventListener("click", () => {
@@ -69,22 +92,30 @@ function wireControls() {
   window.addEventListener("scroll", hideTip, { passive: true });
 }
 
+async function load(path, required) {
+  const res = await fetch(path, { cache: "no-cache" });
+  if (!res.ok) {
+    if (required) throw new Error(`HTTP ${res.status}`);
+    return null;
+  }
+  return res.json();
+}
+
 async function main() {
   try {
-    const res = await fetch("data/results.json", { cache: "no-cache" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    setResults(await res.json());
+    const [off, on] = await Promise.all([load("data/results.json", true), load("data/results-on.json", false)]);
+    setResults(off, on);
   } catch (err) {
     document.getElementById("load-error").hidden = false;
-    document.getElementById("load-error").textContent = `Could not load data/results.json (${err.message}). Run \`selfportrait mock\` and serve the site with \`selfportrait site serve\`.`;
+    document.getElementById("load-error").textContent = `Could not load data/results.json (${err.message}). Run \`selfportrait analyze\` (or \`selfportrait mock\`) and serve the site with \`selfportrait site serve\`.`;
     return;
   }
-  document.getElementById("mock-badge").hidden = !R.meta.mock;
-  document.body.classList.toggle("is-mock", Boolean(R.meta.mock));
-  S.renderHeroPills(rerenderHeroAndProfile);
+  document.getElementById("mock-badge").hidden = !RS.off.meta.mock;
+  document.body.classList.toggle("is-mock", Boolean(RS.off.meta.mock));
   S.renderSKPills(S.renderSelfKnowledge);
   S.renderJokeSelect();
   wireControls();
+  wireRibbon();
   renderAll();
 }
 
