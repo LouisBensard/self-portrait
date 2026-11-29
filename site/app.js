@@ -1,7 +1,13 @@
 // Entry point: load results.json (thinking off) and results-on.json (thinking on), wire the
 // global controls, render every section.
-import { RS, applyTheme, closePanel, hideTip, onSystemThemeChange, setResults, state, useMode } from "./js/lib.js";
-import * as S from "./js/sections.js";
+// Every local URL carries a version query (?v=). The Pages build fills in the commit id, so a
+// deploy changes every URL and a browser never mixes cached old files with new ones. Imports of
+// the same module must use the same URL (lib.js is one module, not two).
+import { RS, applyTheme, closePanel, hideTip, onSystemThemeChange, setResults, state, useMode } from "./js/lib.js?v=__V__";
+import * as S from "./js/sections.js?v=__V__";
+
+const V = "__V__";
+const STAMPED = !V.startsWith("__"); // false when served from the repo (local preview)
 
 function renderAll() {
   applyTheme();
@@ -108,7 +114,8 @@ function wireControls() {
 }
 
 async function load(path, required) {
-  const res = await fetch(path, { cache: "no-cache" });
+  // Deployed: the versioned URL can be cached. Local preview: always ask the server.
+  const res = await fetch(`${path}?v=${V}`, { cache: STAMPED ? "default" : "no-cache" });
   if (!res.ok) {
     if (required) throw new Error(`HTTP ${res.status}`);
     return null;

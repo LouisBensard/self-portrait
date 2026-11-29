@@ -2,7 +2,7 @@
 import {
   allModels, bySeries, cssVar, d3, family, hideTip, markPath, seriesColor, shownModels,
   styleMark, withTip,
-} from "./lib.js";
+} from "./lib.js?v=__V__";
 
 const xDomain = () => {
   const ms = allModels().filter((m) => m.has_data);
