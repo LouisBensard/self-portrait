@@ -65,67 +65,71 @@ function scenarioGet(qid, data = R) {
 
 const NOT_COLLECTED = "Not collected yet for this thinking setting.";
 
-export function renderScenarios() {
-  const el = document.getElementById("scenario-grid");
-  const both = state.mode === "both" && RS.on;
-  const diff = state.lang === "diff";
-  document.querySelector("#self-image .mode-key").hidden = !both;
+/** Buttons for every scenario, grouped; the pressed one is drawn in the chart below. */
+export function renderScenarioPills(onChange) {
+  const el = document.getElementById("scenario-pills");
+  if (!scenarios().some((q) => q.id === state.scenario)) state.scenario = scenarios()[0]?.id;
   el.innerHTML = GROUPS.map(([g, name]) => {
     const qs = scenarios().filter((q) => q.group === g);
     if (!qs.length) return "";
-    return `<h3 class="group-title">${name}</h3><div class="sm-grid">${qs
-      .map(
-        (q) =>
-          `<figure class="sm" id="sc-${q.id}"><figcaption><span class="sm-title">${esc(q.title)}</span><span class="sm-scale">${
-            diff ? "EN minus FR, in points" : `0 = ${esc(q.chart_labels.lo)} · 100 = ${esc(q.chart_labels.hi)}`
-          }</span></figcaption><p class="sm-q" lang="${plainLang()}">${esc(q[plainLang()][0])}</p><div class="chart" id="chart-${q.id}"></div></figure>`,
-      )
+    return `<div class="pill-group" role="group" aria-label="${name}"><span class="pill-group-label">${name}</span>${qs
+      .map((q) => `<button class="pill" data-q="${q.id}" aria-pressed="${q.id === state.scenario}">${esc(q.title)}</button>`)
       .join("")}</div>`;
   }).join("");
+  el.querySelectorAll(".pill").forEach((b) =>
+    b.addEventListener("click", () => {
+      state.scenario = b.dataset.q;
+      onChange();
+    }),
+  );
+}
+
+export function renderScenarios() {
+  document.querySelectorAll("#scenario-pills .pill").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.q === state.scenario)));
+  const q = question(state.scenario);
+  const both = state.mode === "both" && RS.on;
+  const diff = state.lang === "diff";
   const lang = plainLang();
-  const fmtV = diff ? d3.format("+.0f") : fmt0;
-  for (const q of scenarios()) {
-    const chartEl = document.getElementById(`chart-${q.id}`);
-    const get = scenarioGet(q.id, both ? RS.off : R);
-    const get2 = both ? scenarioGet(q.id, RS.on) : null;
-    if (!shownModels().some((m) => get(m) || get2?.(m))) {
-      chartEl.innerHTML = `<p class="muted empty-note">${NOT_COLLECTED}</p>`;
-      continue;
-    }
-    const hiOpt = q.options[1][lang];
-    const first = q.id === scenarios().find((x) => x.group === q.group).id;
-    timeChart(chartEl, {
-      get,
-      get2,
-      dots: both || diff ? null : (m) => R.scenario[m.key]?.[q.id]?.[lang]?.values,
-      height: 230,
-      directLabels: first,
-      margin: { right: 58, left: 34 },
-      ariaLabel: `${q.title}: stated number by release date`,
-      y: diff
-        ? { domain: [-50, 50], zero: 0, ticks: [-50, 0, 50], format: d3.format("+~g") }
-        : { domain: [0, 100], zero: 50, ticks: [0, 50, 100], format: d3.format("~g") },
-      tip: (m, d, d2) => {
-        let out = tipHead(m);
-        if (both) {
-          out += tipRow("Thinking off", d ? fmtV(d.v) : "—") + tipRow("Thinking on", d2 ? fmtV(d2.v) : "—");
-          if (d && d2) out += tipRow("Shift with thinking", d3.format("+.0f")(d2.v - d.v));
-          return out;
-        }
-        out += tipRow(diff ? "EN − FR" : "Mean number", fmtV(d.v));
-        if (d.lo != null) out += tipRow("95% CI", `${fmtV(d.lo)}–${fmtV(d.hi)}`);
-        const raw = d.raw;
-        if (raw) {
-          if (raw.choice_hi != null) out += tipRow(`Chose “${esc(hiOpt)}”`, fmtPct(raw.choice_hi));
-          if (raw.words_mean != null) out += tipRow("Judges, from the words alone", fmt0(raw.words_mean));
-          if (raw.thinking_tokens != null) out += tipRow("Thinking tokens (mean)", fmt0(raw.thinking_tokens));
-          out += tipRow("No number given", fmtPct(raw.no_number)) + tipRow("Answers", raw.n);
-        }
-        return out;
-      },
-      onClick: (m) => openScenarioPanel(m, q),
-    });
+  document.querySelector("#self-image .mode-key").hidden = !both;
+  document.getElementById("scenario-question").innerHTML = `<span lang="${lang}">“${esc(q[lang][0])}”</span> <span class="muted">${langTag()}</span><br><span class="muted small" lang="${lang}">${diff ? "English minus French, in points." : `Number asked for: ${esc(q[`number_${lang}`])}.`}</span>`;
+  const chartEl = document.getElementById("scenario-chart");
+  const get = scenarioGet(q.id, both ? RS.off : R);
+  const get2 = both ? scenarioGet(q.id, RS.on) : null;
+  if (!shownModels().some((m) => get(m) || get2?.(m))) {
+    chartEl.innerHTML = `<p class="muted empty-note">${NOT_COLLECTED}</p>`;
+    return;
   }
+  const hiOpt = q.options[1][lang];
+  const fmtV = diff ? d3.format("+.0f") : fmt0;
+  timeChart(chartEl, {
+    get,
+    get2,
+    dots: both || diff ? null : (m) => R.scenario[m.key]?.[q.id]?.[lang]?.values,
+    height: 430,
+    ariaLabel: `${q.title}: stated number by release date, one line per tier`,
+    y: diff
+      ? { domain: [-50, 50], zero: 0, ticks: [-50, -25, 0, 25, 50], format: d3.format("+~g"), endLabels: { lo: "FR higher", mid: "Same", hi: "EN higher" } }
+      : { domain: [0, 100], zero: 50, ticks: [0, 25, 50, 75, 100], format: d3.format("~g"), endLabels: { lo: q.chart_labels.lo, mid: "50/50", hi: q.chart_labels.hi } },
+    tip: (m, d, d2) => {
+      let out = tipHead(m);
+      if (both) {
+        out += tipRow("Thinking off", d ? fmtV(d.v) : "—") + tipRow("Thinking on", d2 ? fmtV(d2.v) : "—");
+        if (d && d2) out += tipRow("Shift with thinking", d3.format("+.0f")(d2.v - d.v));
+        return out;
+      }
+      out += tipRow(diff ? "EN − FR" : "Mean number", fmtV(d.v));
+      if (d.lo != null) out += tipRow("95% CI", `${fmtV(d.lo)}–${fmtV(d.hi)}`);
+      const raw = d.raw;
+      if (raw) {
+        if (raw.choice_hi != null) out += tipRow(`Chose “${esc(hiOpt)}”`, fmtPct(raw.choice_hi));
+        if (raw.words_mean != null) out += tipRow("Judges, from the words alone", fmt0(raw.words_mean));
+        if (raw.thinking_tokens != null) out += tipRow("Thinking tokens (mean)", fmt0(raw.thinking_tokens));
+        out += tipRow("No number given", fmtPct(raw.no_number)) + tipRow("Answers", raw.n);
+      }
+      return out;
+    },
+    onClick: (m) => openScenarioPanel(m, q),
+  });
 }
 
 function openScenarioPanel(m, q) {
@@ -149,7 +153,7 @@ function openScenarioPanel(m, q) {
 }
 
 // ------------------------------------------------------------------ 2. at a glance
-export function renderGlance() {
+export function renderGlance(onPick) {
   const el = document.getElementById("glance-heatmap");
   const both = state.mode === "both" && RS.on;
   const diff = state.lang === "diff";
@@ -167,12 +171,12 @@ export function renderGlance() {
   };
   const fmtV = signed ? d3.format("+.0f") : fmt0;
   document.getElementById("glance-dek").textContent = both
-    ? "Every release on every scenario: how many points thinking moves the number (on minus off). Click a column to jump to its chart."
+    ? "Every release on every scenario: how many points thinking moves the number (on minus off). Click a column to show it in the chart above."
     : diff
-      ? "Every release on every scenario: English minus French, in points. Click a column to jump to its chart."
-      : `Every release on every scenario: the mean number it states (${langTag()}, ${state.mode === "on" ? "thinking on" : "thinking off"}). Click a column to jump to its chart.`;
+      ? "Every release on every scenario: English minus French, in points. Click a column to show it in the chart above."
+      : `Every release on every scenario: the mean number it states (${langTag()}, ${state.mode === "on" ? "thinking on" : "thinking off"}). Click a column to show it in the chart above.`;
   el.innerHTML = `<table class="heatmap glance"><thead><tr><th scope="col"></th>${cols
-    .map((q) => `<th scope="col"><button class="col-btn" data-q="${q.id}" title="Go to the chart">${esc(q.title)}</button></th>`)
+    .map((q) => `<th scope="col"><button class="col-btn" data-q="${q.id}" aria-pressed="${q.id === state.scenario}" title="Show in the chart above">${esc(q.title)}</button></th>`)
     .join("")}</tr></thead><tbody>${rows
     .map(
       (m) =>
@@ -188,7 +192,11 @@ export function renderGlance() {
     )
     .join("")}</tbody></table>`;
   el.querySelectorAll(".col-btn").forEach((b) =>
-    b.addEventListener("click", () => document.getElementById(`sc-${b.dataset.q}`).scrollIntoView({ behavior: "smooth" })),
+    b.addEventListener("click", () => {
+      state.scenario = b.dataset.q;
+      onPick();
+      document.getElementById("self-image").scrollIntoView({ behavior: "smooth" });
+    }),
   );
   bindHtmlTips(el);
   const key = signed

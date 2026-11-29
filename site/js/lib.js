@@ -6,6 +6,7 @@ export { d3 };
 export const state = {
   lang: "en", // en | fr | diff
   mode: "off", // thinking: off | on | both (both = off data, with on beside it where shown)
+  scenario: "charity_delete", // self-image chart: the scenario shown
   theme: "auto", // auto | light | dark
   skSection: "overall",
   feudDate: null,
