@@ -1,4 +1,5 @@
-# Publish site/ to GitHub Pages: a static site, no build step. Deploys whatever
+# Publish site/ to GitHub Pages: a static site; the only build step stamps the commit id into
+# asset URLs (cache busting). Deploys whatever
 # site/data/results.json is committed on main (real data once `analyze` has run).
 name: Pages
 
@@ -25,6 +26,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
+      # Cache busting: every local URL in site/ ends in ?v=__V__. Put the commit id there, so
+      # each deploy has new URLs and browsers never mix cached old files with new ones.
+      - name: Stamp asset URLs with the commit id
+        run: |
+          grep -rl "__V__" site | xargs sed -i "s/__V__/${GITHUB_SHA::12}/g"
+          if grep -rn "__V__" site; then echo "unstamped URLs left"; exit 1; fi
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

@@ -1,11 +1,11 @@
 // One render function per site section.
-import { rowMarks, rowsChart, timeChart } from "./charts.js";
+import { rowMarks, rowsChart, timeChart } from "./charts.js?v=__V__";
 import {
   R, RS, allModels, bindHtmlTips, bySeries, d3, dateNote, divergingScale, esc, famColor, family,
   fmt1, fmtDate, fmtPct, fmtSigned, latestFlagship, latestPerSeries, legendHTML, markSVG, model,
   modelLabel, openPanel, plainLang, question, sequentialScale, seriesColor, shortLabel,
   shownModels, state, styleMark, tipRow, withTip,
-} from "./lib.js";
+} from "./lib.js?v=__V__";
 
 const LANG_NAME = { en: "English", fr: "French" };
 const MODE_NAME = { off: "Thinking off", on: "Thinking on" };
