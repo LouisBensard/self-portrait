@@ -6,6 +6,11 @@
   <title>Self-Portrait · How AI models see themselves</title>
   <meta name="description" content="Every Claude model still served, put in the same vivid scenarios about itself, with thinking off and on. Charted over time.">
   <meta name="color-scheme" content="light dark">
+  <!-- Own icon: without these links, browsers fall back to louisbensard.com/favicon.ico -->
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="favicon-16.png" sizes="16x16" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -57,8 +62,10 @@
 
     <section id="self-image">
       <h2>Self-image over time</h2>
-      <p class="dek">Each panel is one scenario. Marks are the mean of the models' own numbers (4 answers per language); faint dots are the single answers. <span class="mode-key" hidden>Filled marks and solid lines: thinking off. Hollow marks and dashed lines: thinking on.</span></p>
-      <div id="scenario-grid"></div>
+      <div id="scenario-pills" class="pills"></div>
+      <p id="scenario-question" class="question"></p>
+      <div id="scenario-chart" class="chart"></div>
+      <p class="note">One line per tier, oldest to newest release. Marks are the mean of the models' own numbers (4 answers per language); faint dots are the single answers, and bars are 95% intervals. Click a mark to read the answers. <span class="mode-key" hidden>Filled marks and solid lines: thinking off. Hollow marks and dashed lines: thinking on.</span></p>
     </section>
 
     <section id="glance">
